@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+*.user
+dotnet.local.txt
+*.log
+*.bak
+*.cswf
+!Synthetic.cswf
+.env*
+*.pfx
+*.pem
+.idea/

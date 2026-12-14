@@ -1,0 +1,247 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Win32;
+
+namespace CodexAccounts;
+
+public sealed partial class MainWindow
+{
+    private readonly Options options;
+    private static readonly string[] OrderTitles = ["Сначала активный","Остаток за 5 часов ↓","Остаток за неделю ↓","По тарифу","Ближайший сброс","По имени","Свой порядок","Умный порядок"];
+    private string NameFor(Profile p) => options.Private ? $"Аккаунт {store.Data.Profiles.FindIndex(x=>x.Identity.Id==p.Identity.Id)+1:00}" : p.Label;
+    private string TrayLine(Profile p)
+    {
+        string Format(QuotaWindow? q) => q==null ? "—" : $"{q.Remaining:0}%";
+        bool stale = Old(p);
+        return (stale?"~ ":"")+$"5 ч  {Format(p.Quotas?.Windows.Short)}   ·   7 дн  {Format(p.Quotas?.Windows.Long)}";
+    }
+
+    private void SaveOptions()
+    {
+        if(preview) return;
+        try { options.Write(); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        { Journal.Write(EventKind.Settings);Say("Настройки действуют до выхода. Проверь доступ к папке CodexAccounts.",true); }
+    }
+
+    private void SaveReopen(object sender, RoutedEventArgs e) { options.Reopen=Reopen.IsChecked==true; SaveOptions(); }
+
+    private void ListResized(object sender, SizeChangedEventArgs e) => AdjustList();
+    private void AdjustList()
+    {
+        if(ProfileList!=null) ProfileList.Tag=options.Compact && ProfileList.ActualHeight<498 ? "Tight" : "Normal";
+    }
+
+    private void UpdateTools()
+    {
+        AdjustList();
+        SortTitle.Text=OrderTitles[(int)options.Sort];
+        PrivacyIcon.Text=options.Private?"\uED1A":"\uE7B3";
+        PrivacyText.Text=options.Private?"Показать":"Скрыть";
+        Privacy.Tag=options.Private?"On":null;
+        Privacy.ToolTip=(options.Private?"Показать имена и почту":"Скрыть имена и почту")+" · Ctrl+P";
+        System.Windows.Automation.AutomationProperties.SetName(Privacy,Privacy.ToolTip.ToString());
+        Dense.ToolTip=options.Compact?"Развернуть список":"Компактный список";
+        Privacy.Foreground=options.Private?Brushes.Aquamarine:Brushes.White;
+        Dense.Foreground=options.Compact?Brushes.White:Subtle;
+        SearchHint.Text=options.Private?"Поиск по номеру профиля":"Поиск по имени или почте";
+        if(tray!=null && !locked)
+        {
+            var active=store.Data.Profiles.Find(p=>p.Identity.Id==activeId);
+            UpdateTrayIcon(active);
+            tray.Text=active==null?"Codex Vault":"Codex Vault\n"+TrayLine(active);
+        }
+    }
+
+    private void TogglePrivacy(object sender, RoutedEventArgs e)
+    {
+        if(operation!=null) return;
+        options.Private=!options.Private;
+        Search.Clear();
+        Status.Text="";
+        Notice.Visibility=Visibility.Collapsed;
+        ApplyTheme();SaveOptions(); Refresh();ShowView();UpdateWidget();if(mini)RenderMini();
+    }
+
+    private void ToggleCompact(object sender, RoutedEventArgs e)
+    {
+        options.Compact=!options.Compact;
+        SaveOptions(); Refresh();
+    }
+
+    private async void PinClick(object sender, RoutedEventArgs e)
+    {
+        if(Selected is not {} p || operation!=null) return;
+        await Run("Сохраняю…",_=>{
+            store.Pin(p);
+            Notice.Visibility=Visibility.Collapsed;
+            Refresh(p.Identity.Id);
+            var expected=!p.Pinned;
+            Banner(expected?"Профиль закреплён":"Профиль откреплён",()=>{
+                var current=store.Data.Profiles.Find(x=>x.Identity.Id==p.Identity.Id);
+                if(current==null || current.Pinned!=expected)return;
+                var undoTask=Run("Возвращаю закрепление…",ct=>{store.Pin(current);Notice.Visibility=Visibility.Collapsed;return Task.CompletedTask;});
+            });
+            return Task.CompletedTask;
+        });
+    }
+
+    private void SortClick(object sender, RoutedEventArgs e)
+    {
+        var menu=new ContextMenu { Background=Background,Foreground=Foreground,BorderBrush=Brushes.DarkSlateGray,
+            PlacementTarget=(Button)sender, Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            MinWidth=((Button)sender).ActualWidth };
+        foreach(SortMode key in Enum.GetValues<SortMode>())
+        {
+            var option=new MenuItem {Header=OrderTitles[(int)key], IsChecked=options.Sort==key, Padding=new Thickness(10,6,8,6)};
+            option.Click+=(_,_)=>{options.Sort=key;SaveOptions();Refresh();if(ProfileList.SelectedItem is {} picked) ProfileList.ScrollIntoView(picked);};
+            menu.Items.Add(option);
+        }
+        ShowPopup(menu);
+    }
+
+    private Window SettingsDialog(out Button copy, out Button restore)
+    {
+        var dialog=new SectionDialog(this,"Настройки");
+        var general=dialog.AddPage("Основные","\uE713");
+        var stack=GroupPanel(general,"Запуск и работа");
+        void Description(string text)=>Note(stack,text);
+        void AddToggle(string label,bool value,Action<bool> apply)
+        {
+            var line=new DockPanel {Margin=new Thickness(0,6,0,8)};
+            var toggle=new CheckBox {IsChecked=value,Style=(Style)FindResource("Switch")};
+            System.Windows.Automation.AutomationProperties.SetName(toggle,label);
+            toggle.Click+=(_,_)=>{
+                try { apply(toggle.IsChecked==true); SaveOptions(); }
+                catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {
+                    toggle.IsChecked=!(toggle.IsChecked==true);
+                    MessageBox.Show(dialog,"Не удалось изменить настройку Windows.");
+                }
+            };
+            DockPanel.SetDock(toggle,Dock.Right);
+            line.Children.Add(toggle);
+            line.Children.Add(new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap});
+            stack.Children.Add(line);
+        }
+
+        void Choice(string label,string[] values,int index,Action<int> change)
+        {
+            var line=new DockPanel{Margin=new Thickness(0,5,0,7)};
+            var choice=new Button{Style=(Style)FindResource("BoardAction"),Content=values[index]+"  ▾",MinHeight=30,MinWidth=106,Padding=new Thickness(9,3,9,3)};
+            choice.Click+=(_,_)=>{
+                var menu=new ContextMenu{Background=Background,Foreground=Foreground,PlacementTarget=choice,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
+                foreach(var i in Enumerable.Range(0,values.Length))
+                {
+                    var opt=new MenuItem{Header=values[i],IsChecked=i==index};
+                    opt.Click+=(_,_)=>{index=i;change(i);choice.Content=values[i]+"  ▾";SaveOptions();};
+                    menu.Items.Add(opt);
+                }
+                ShowPopup(menu);
+            };
+            DockPanel.SetDock(choice,Dock.Right);line.Children.Add(choice);line.Children.Add(Caption(label));
+            stack.Children.Add(line);
+        }
+        bool startup=false;
+        try { startup=!preview && Options.Startup; } catch(Exception ex) when(ex is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException) {}
+        AddToggle("Запускать в трее вместе с Windows",startup,v=>{if(!preview) Options.Startup=v;});
+        AddToggle("Учитывать время в активном окне",options.TrackTime,v=>{options.TrackTime=v;previousProfile=null;FlushTime();});
+        Description("Время учитывается при работе в окне Codex или ChatGPT. Простой больше двух минут исключён.");
+        stack=GroupPanel(general,"Быстрые действия");
+        foreach(var (action,keys) in new[]{("Палитра команд","Ctrl + K"),("Календарь","Ctrl + Shift + K"),("Поиск профиля","Ctrl + F"),("Скрыть имена и почту","Ctrl + P"),("Мини-режим","Ctrl + M"),("Виджет","Ctrl + W"),("Обзор и профиль","Ctrl + D")})
+        {
+            var row=new DockPanel{Margin=new Thickness(0,4,0,4)};
+            var key=new Border{Child=Caption(keys,12,Brushes.Gainsboro,true),Padding=new Thickness(9,3,9,3),
+                CornerRadius=new CornerRadius(6),Background=VaultArt.Paint("292929")};
+            DockPanel.SetDock(key,Dock.Right);row.Children.Add(key);row.Children.Add(Caption(action));stack.Children.Add(row);
+        }
+        var widgetPage=dialog.AddPage("Виджет","\uE9D9");
+        stack=GroupPanel(widgetPage,"Поверх других окон");
+        options.WidgetSize=Math.Clamp(options.WidgetSize,0,2);
+        Choice("Размер",["Маленький","Средний","Большой"],options.WidgetSize,i=>{options.WidgetSize=i;UpdateWidget();});
+        AddToggle("Показывать виджет",options.ShowWidget,v=>{options.ShowWidget=v;UpdateWidget();});
+        AddToggle("Кольца вместо полос",options.Rings,v=>{options.Rings=v;UpdateWidget();});
+        AddToggle("Название профиля",options.WidgetName,v=>{options.WidgetName=v;UpdateWidget();});
+        AddToggle("Время до сброса",options.WidgetReset,v=>{options.WidgetReset=v;UpdateWidget();});
+        Note(stack,"Показать или скрыть виджет можно сочетанием Ctrl + W.");
+        var checks=dialog.AddPage("Лимиты","\uE823","Лимиты и уведомления");
+        stack=GroupPanel(checks,"Обновление данных");
+        int[] intervals=[1,2,5,10,15,30];
+        Choice("Проверка лимитов через CLI",intervals.Select(x=>x+" мин").ToArray(),Array.IndexOf(intervals,options.Minutes),
+            i=>{options.Minutes=intervals[i];schedule.SetMinutes(options.Minutes);SetSyncLabel();});
+        AddToggle("Уведомления Windows",options.Alerts,v=>options.Alerts=v);
+        Description("Остаток ниже 10%, восстановление квоты, окончание периода через 3 дня и за сутки.");
+        stack=GroupPanel(checks,"Источники лимитов");
+        AddToggle("Получать лимиты из событий Codex",options.LocalUsage,v=>{
+            options.LocalUsage=v;nextLocal=default;Refresh();
+        });
+        Description("Каждые 12 секунд Vault ищет свежие показания в локальных журналах Codex. Используются только события с однозначной привязкой к профилю. Тексты чатов не сохраняются.");
+        Description("Каждый профиль проверяется через Codex CLI. При отказе 403 повтор через 30 минут. При 429 проверка всех профилей приостанавливается на 5 минут.");
+        var protection=dialog.AddPage("Защита и копии","\uE72E");
+        stack=GroupPanel(protection,"Блокировка");
+        var hello=new Button{Style=(Style)FindResource("BoardAction"),Margin=new Thickness(0,0,0,6),Content=options.Hello?"Отключить Windows Hello":"Включить Windows Hello",MinHeight=32,Padding=new Thickness(8,4,8,4)};
+        hello.Click+=async (_,_)=>{
+            if(preview || locked || !await VerifyUser(dialog) || !dialog.IsVisible)return;
+            options.Hello=!options.Hello;
+            try {options.Write();}
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
+            {options.Hello=!options.Hello;MessageBox.Show(dialog,"Настройки не сохранены.");return;}
+            hello.Content=options.Hello?"Отключить Windows Hello":"Включить Windows Hello";
+        };
+        stack.Children.Add(hello);
+        Description("Блокировка интерфейса при запуске, входе в трей, блокировке Windows и по Ctrl+L.");
+        stack=GroupPanel(protection,"Резервные копии");
+        AddToggle("Автокопия раз в день · 7 слотов",options.AutoCopy,v=>{options.AutoCopy=v;if(v) Maintenance();});
+        Description("Зашифрованный файл с профилями и статистикой. Открывается под этой учётной записью Windows на этом компьютере. При восстановлении добавятся только отсутствующие профили.");
+        var actions=new System.Windows.Controls.Primitives.UniformGrid { Columns=2 };
+        copy=new Button {Style=(Style)FindResource("BoardAction"),Content="Сохранить копию",Margin=new Thickness(0,0,5,0)};
+        restore=new Button {Style=(Style)FindResource("BoardAction"),Content="Восстановить",Margin=new Thickness(5,0,0,0)};
+        actions.Children.Add(copy); actions.Children.Add(restore);
+        stack.Children.Add(actions);
+        var version=dialog.AddPage("О программе","\uE946","Codex Vault");
+        stack=GroupPanel(version,"Версия "+LocalRelease.Current);
+        AddReleaseActions(dialog,stack);
+        Note(stack,"Vault проверяет папки версий рядом с этой сборкой.");
+        return dialog;
+    }
+
+    private async void Preferences(object sender, RoutedEventArgs e)
+    {
+        if(preview || operation!=null) return;
+        var dialog=SettingsDialog(out var save, out var restore);
+        bool exporting=false;
+        save.Click+=(_,_)=>{exporting=true;dialog.DialogResult=true;};
+        restore.Click+=(_,_)=>dialog.DialogResult=true;
+        if(Present(dialog)!=true) return;
+        const string filter="Копия Codex Vault (*.cabak)|*.cabak";
+        if(exporting)
+        {
+            var target=new SaveFileDialog { Filter=filter,AddToRecent=false,FileName=$"CodexAccounts-{DateTime.Now:yyyyMMdd-HHmmss}.cabak" };
+            if(target.ShowDialog(this)!=true) return;
+            await Run("Сохраняю копию…",_=>{
+                store.ExportLocal(target.FileName);
+                Say("Зашифрованная копия сохранена.");
+                return Task.CompletedTask;
+            });
+            return;
+        }
+        var file=new OpenFileDialog{Filter=filter,AddToRecent=false,InitialDirectory=Directory.Exists(BackupFolder)?BackupFolder:""};
+        if(file.ShowDialog(this)!=true) return;
+        await Run("Проверяю копию…",_=>{
+            List<Profile> missing;
+            try { missing=store.ReadBackup(file.FileName); }
+            catch(Exception ex) when(ex is not OutOfMemoryException)
+            { throw new InvalidDataException("Проверь файл. Нужна копия из этого профиля Windows на этом ПК."); }
+            if(missing.Count==0) Say("Все профили из копии уже есть в списке.");
+            else if(MessageBox.Show(this,$"Добавить отсутствующие профили ({missing.Count})? Текущий вход сохранится.","Восстановление",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
+            {
+                store.Merge(new(missing,0,0,0));
+                Search.Clear(); Say($"Восстановлено профилей — {missing.Count}.");
+            }
+            else Say("Восстановление отменено.");
+            return Task.CompletedTask;
+        });
+    }
+}
