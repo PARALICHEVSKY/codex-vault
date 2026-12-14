@@ -11,3 +11,10 @@ dotnet.local.txt
 *.pfx
 *.pem
 .idea/
+*.exe
+*.zip
+*.cabak
+*.part-*
+release/
+__pycache__/
+*.pyc

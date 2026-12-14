@@ -5,7 +5,7 @@ using System.Windows.Controls;
 
 namespace CodexAccounts;
 
-internal enum EventKind { IntegrityOk, VaultFailure, Denied, SignIn, Network, Busy, Service, Client, Fallback, Settings, Operation, Desktop, DesktopRejected, Backup, TimeSave, Picture, Local, LocalFailed }
+internal enum EventKind { IntegrityOk, VaultFailure, Denied, SignIn, Network, Busy, Service, Client, Fallback, Settings, Operation, Desktop, DesktopRejected, Backup, TimeSave, Picture, Local, LocalFailed, Ping, PingFailed }
 internal static class Journal
 {
     private static string? file;
@@ -38,21 +38,23 @@ internal static class Journal
     internal static string Describe(EventKind k)=>k switch {
         EventKind.IntegrityOk=>"Целостность хранилища проверена",
         EventKind.VaultFailure=>"Проверка хранилища не пройдена. Проверь файл и копии",
-        EventKind.Denied=>"Codex CLI · запрос отклонён (403)",
-        EventKind.Network=>"Codex CLI · ошибка сети или тайм-аут",
-        EventKind.SignIn=>"Codex CLI · проверь вход",
+        EventKind.Denied=>"ChatGPT API · запрос отклонён (403)",
+        EventKind.Network=>"ChatGPT API · ошибка сети или тайм-аут",
+        EventKind.SignIn=>"ChatGPT API · проверь вход",
         EventKind.Busy=>"Слишком много запросов (429)",
         EventKind.Service=>"Ошибка сервиса (5xx)",
         EventKind.Fallback=>"Не удалось получить данные Switcher",
         EventKind.Local=>"Получены лимиты из событий Codex",
         EventKind.LocalFailed=>"Не удалось проверить локальные замеры Codex",
+        EventKind.Ping=>"Отправлен пинг квоты (Warm-up)",
+        EventKind.PingFailed=>"Не удалось отправить пинг квоты",
         EventKind.Desktop=>"Получен локальный замер Codex Desktop",
         EventKind.DesktopRejected=>"Замер Desktop отклонён. Проверь время, формат и профиль",
         EventKind.Settings=>"Не удалось записать настройки",
         EventKind.Picture=>"Не удалось открыть фоновое изображение",
         EventKind.TimeSave=>"Не удалось сохранить время активности",
         EventKind.Backup=>"Не удалось сохранить копию или напоминание",
-        EventKind.Client=>"Не удалось получить лимиты через CLI",
+        EventKind.Client=>"Не удалось получить лимиты через API ChatGPT",
         _=>"Операция не выполнена"
     };
     internal static IEnumerable<string> Lines()=>rows.AsEnumerable().Reverse().Select(r=>$"{r.At.LocalDateTime:dd.MM.yyyy HH:mm:ss}   ·   {Describe(r.Event)}");

@@ -42,7 +42,7 @@ internal sealed class LocalQuota
             if(profiles.Any(x=>x!=p && SameWindows(x.Quotas)))continue;
             if(!string.Equals(creator,active.AccountId,StringComparison.OrdinalIgnoreCase))
             {
-                if(prior==null || prior.Checked<login || prior.Source is not ("Desktop" or "Codex" or "Switcher" or Source) ||
+                if(prior==null || prior.Checked<login || prior.Source is not ("Desktop" or "Codex" or "Switcher" or ChatGptUsageClient.Source or Source) ||
                     !SameWindows(prior))continue;
             }
             if(SameWindows(prior) && (q.Windows.Short?.Remaining>prior?.Windows.Short?.Remaining ||

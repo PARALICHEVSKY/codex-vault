@@ -233,7 +233,9 @@ public sealed partial class MainWindow
     }
     internal static void DailyCopy(AccountStore store,string directory,DateOnly date)
     {
-        if(store.Data.Profiles.Count==0)return;
+        // Incoming shared profiles are never included in local backups, so a vault
+        // with only borrowed accounts simply has nothing to copy.
+        if(!store.Data.Profiles.Any(p=>p.Share?.Incoming!=true))return;
         Directory.CreateDirectory(directory);
         var path=Path.Combine(directory,$"Daily-{(int)date.DayOfWeek}.cabak");
         if(File.Exists(path) && DateOnly.FromDateTime(File.GetLastWriteTime(path))==date) return;
@@ -268,7 +270,7 @@ public sealed partial class MainWindow
                 store.Acknowledge(reminders);
             }
         }
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or InvalidOperationException)
         {
             Journal.Write(EventKind.Backup);
             checkAfter=DateTimeOffset.Now.AddMinutes(15);

@@ -56,9 +56,13 @@ internal record QuotaSnapshot(QuotaWindow? First, QuotaWindow? Second, DateTimeO
 }
 internal sealed record Details(string Group="",string Notes="",DateOnly? Purchase=null,string Cost="",int? Scene=null,byte[]? Portrait=null,
     string? AccentHex=null,string? BackgroundPath=null);
+internal sealed record ShareInfo(string ShareId, bool Incoming, string? OwnerDeviceId = null, string? OwnerName = null,
+    string? LeaseId = null, int AuthVersion = 0, DateTimeOffset? LeaseUntil = null, string? AuthHash = null);
+internal sealed record PingInfo(bool Auto = false, string? WindowKey = null, string? LastKind = null, DateTimeOffset? LastSuccess = null);
 internal record Profile(Identity Identity, string Label, byte[] Auth, DateTimeOffset Updated, QuotaSnapshot? Quotas = null,
     bool Pinned = false, DateOnly? ManualEnd = null, List<UsageDay>? History = null,
-    Details? Info = null, List<DateTimeOffset>? Activations = null, string? Reminder = null)
+    Details? Info = null, List<DateTimeOffset>? Activations = null, string? Reminder = null,
+    ShareInfo? Share = null, PingInfo? Ping = null)
 {
     internal Profile Record(QuotaSnapshot next)
     {
@@ -141,21 +145,27 @@ internal sealed class Vault(string folder)
         finally { CryptographicOperations.ZeroMemory(raw); }
     }
 
-    internal void Commit(VaultData data)
+    internal static byte[] Protect(VaultData data)
     {
         Validate(data);
-        if(expectedDigest!=null) _=EncryptedCopy();
-        else if(File.Exists(VaultFile))throw new InvalidDataException("Открой существующее хранилище перед записью.");
         byte[] raw = JsonSerializer.SerializeToUtf8Bytes(data);
         try
         {
             var encrypted = ProtectedData.Protect(raw, Purpose, DataProtectionScope.CurrentUser);
             if(encrypted.Length>67108864)throw new InvalidDataException("Хранилище больше 64 МБ.");
-            AtomicFile.Write(VaultFile, encrypted);
-            expectedDigest=SHA256.HashData(encrypted);
-            Data = data;
+            return encrypted;
         }
         finally { CryptographicOperations.ZeroMemory(raw); }
+    }
+
+    internal void Commit(VaultData data)
+    {
+        if(expectedDigest!=null) _=EncryptedCopy();
+        else if(File.Exists(VaultFile))throw new InvalidDataException("Открой существующее хранилище перед записью.");
+        var encrypted = Protect(data);
+        AtomicFile.Write(VaultFile, encrypted);
+        expectedDigest=SHA256.HashData(encrypted);
+        Data = data;
     }
 }
 
@@ -210,7 +220,7 @@ internal sealed class AccountStore(string home, Vault vault, Func<bool> isCodexR
         var previous = profiles.FirstOrDefault(p => p.Identity.Id == identity.Id);
         var preferred = string.IsNullOrWhiteSpace(label) ? previous?.Label : label.Trim();
         var profile = new Profile(identity, preferred ?? (identity.Email.Length == 0 ? "Аккаунт ChatGPT" : identity.Email.Split('@')[0]),
-            auth, DateTimeOffset.Now, previous?.Quotas, previous?.Pinned ?? false, previous?.ManualEnd, previous?.History, previous?.Info, previous?.Activations,previous?.Reminder);
+            auth, DateTimeOffset.Now, previous?.Quotas, previous?.Pinned ?? false, previous?.ManualEnd, previous?.History, previous?.Info, previous?.Activations,previous?.Reminder,previous?.Share,previous?.Ping);
         if (quota != null) profile = profile.Record(quota);
         List<Profile> copy = [.. profiles];
         int index = copy.FindIndex(p => p.Identity.Id == identity.Id);
@@ -262,12 +272,50 @@ internal sealed class AccountStore(string home, Vault vault, Func<bool> isCodexR
         PreviousAuth = Data.PreviousAuth
     });
 
-    internal void ExportLocal(string path)
+    internal bool ExportLocal(string path)
     {
-        if (Data.Profiles.Count == 0) throw new InvalidOperationException("Сначала добавь аккаунт.");
         if (!path.EndsWith(".cabak",StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Выбери файл .cabak");
-        AtomicFile.Write(path, vault.EncryptedCopy());
+        var local = Data.Profiles.Where(p => p.Share?.Incoming != true).ToList();
+        // A Vault that contains only incoming shared profiles has nothing to back up.
+        // This is a normal state (not an error): otherwise startup auto-backup would
+        // throw every launch and make the app impossible to open.
+        if (local.Count == 0 && Data.PreviousAuth == null) return false;
+        // Incoming shared logins never go into user-visible backups: after revocation
+        // a restored copy would silently keep working outside the owner's control.
+        var export = new VaultData { Profiles = local, PreviousAuth = Data.PreviousAuth };
+        AtomicFile.Write(path, Vault.Protect(export));
+        return true;
     }
+
+    internal Profile SaveShared(byte[] auth, string label, ShareInfo share)
+    {
+        var identity = Identity.Read(auth);
+        var next = Insert(Data.Profiles, auth, label)
+            .Select(p => p.Identity.Id == identity.Id ? p with { Share = share } : p).ToList();
+        vault.Commit(new VaultData { Profiles = next, PreviousAuth = Data.PreviousAuth });
+        return Data.Profiles.Single(p => p.Identity.Id == identity.Id);
+    }
+
+    internal void SetShare(Profile profile, ShareInfo? share) =>
+        vault.Commit(new VaultData
+        {
+            Profiles = Data.Profiles.Select(p => p.Identity.Id == profile.Identity.Id ? p with { Share = share } : p).ToList(),
+            PreviousAuth = Data.PreviousAuth
+        });
+
+    internal void ClearLease(string profileId)
+    {
+        var current = Data.Profiles.FirstOrDefault(p => p.Identity.Id == profileId);
+        if (current?.Share is not { Incoming: true } share || (share.LeaseId == null && share.LeaseUntil == null)) return;
+        SetShare(current, share with { LeaseId = null, LeaseUntil = null });
+    }
+
+    internal void SetPing(Profile profile, PingInfo ping) =>
+        vault.Commit(new VaultData
+        {
+            Profiles = Data.Profiles.Select(p => p.Identity.Id == profile.Identity.Id ? p with { Ping = ping } : p).ToList(),
+            PreviousAuth = Data.PreviousAuth
+        });
 
     internal List<Profile> ReadBackup(string path)
     {
@@ -277,9 +325,10 @@ internal sealed class AccountStore(string home, Vault vault, Func<bool> isCodexR
         List<Profile> missing=[];
         foreach(var p in copy.Profiles)
         {
+            if (p.Share?.Incoming == true) continue;
             var id = Identity.Read(p.Auth);
             if(id.Id != p.Identity.Id) throw new InvalidDataException("Ошибка проверки профиля.");
-            if(ids.Add(id.Id)) missing.Add(p with { Identity=id });
+            if(ids.Add(id.Id)) missing.Add(p with { Identity=id, Share=null });
         }
         return missing;
     }

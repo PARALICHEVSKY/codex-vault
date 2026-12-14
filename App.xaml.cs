@@ -96,12 +96,12 @@ public sealed partial class App : Application
             File.WriteAllText(dummy.Exe,"test file");
             try {using var invalid=dummy.Verified();throw new Exception("changed release accepted");}
             catch(InvalidDataException){}
-            if(new DirectoryInfo(AppContext.BaseDirectory) is {Name:"2.7.0",Parent:{} parent} && File.Exists(Path.Combine(parent.FullName,"2.6.1","CodexAccounts.exe")))
+            if(new DirectoryInfo(AppContext.BaseDirectory) is {Name:"2.10.1",Parent:{} parent} && File.Exists(Path.Combine(parent.FullName,"2.10.0","CodexAccounts.exe")))
             {
                 var releases=LocalRelease.Find(parent.FullName).ToList();
                 using var current=releases.Single(x=>x.Number==LocalRelease.Current).Verified();
-                using var prior=releases.Single(x=>x.Number==new Version(2,6,1)).Verified();
-                File.WriteAllText(Path.Combine(output,"releases.txt"),"PASS 2.6.1 / 2.7.0 file versions, paths and SHA-256");
+                using var prior=releases.Single(x=>x.Number==new Version(2,10,0)).Verified();
+                File.WriteAllText(Path.Combine(output,"releases.txt"),"PASS 2.10.0 / 2.10.1 file versions, paths and SHA-256");
             }
             using var eventJson=JsonDocument.Parse("""{"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":18,"windowDurationMins":300}}}}""");
             Need(CodexClient.TryLimitEvent(eventJson.RootElement,out var eventBody) && CodexClient.ParseLimits(eventBody).First?.Remaining==82,"official limit event");
@@ -126,6 +126,9 @@ public sealed partial class App : Application
             try { _ = Identity.Read(Encoding.UTF8.GetBytes("""{"OPENAI_API_KEY":"test"}""")); throw new Exception("reject API login"); }
             catch (InvalidDataException) { }
 
+            ChatGptUsageClientTests.Verify();
+            SharingAndPingTests.Verify(output);
+            UpdateTests.Verify(output);
             Verify22Storage(output);
             var migrationVault = new Vault(Path.Combine(output,"migration-vault"));
             var migration = new AccountStore(home, migrationVault, () => true);
@@ -164,7 +167,7 @@ public sealed partial class App : Application
             Need(CodexClient.QuotaError("failed to fetch: 403 Forbidden <!doctype html><svg>401</svg>") is not ServiceUnavailable, "HTML denial");
             var pageError=CodexClient.QuotaError("403 Forbidden <!doctype html><svg>401 429</svg> private");
             Need(pageError.Message.Contains("HTML") && !pageError.Message.Contains("private") &&
-                !pageError.Message.Contains("Switcher") && CodexAccounts.MainWindow.FailureLabel(pageError)=="Codex CLI · 403 HTML","redacted HTML denial");
+                !pageError.Message.Contains("Switcher") && CodexAccounts.MainWindow.FailureLabel(pageError)=="ChatGPT API · 403 HTML","redacted HTML denial");
             var automatic=new QuotaSchedule();
             automatic.SetMinutes(1);
             automatic.Complete(activeId,now,true);
@@ -263,7 +266,7 @@ public sealed partial class App : Application
             Need(list.Items.Count == 0, "empty search");
             search.Clear();
             Need(list.Items.Count == 18, "restore list");
-            File.WriteAllText(Path.Combine(output, "result.txt"), "PASS: reduced motion, press feedback, glass and solid materials, command search, profile drawer, collapsed menu and undo, context menu and privacy, Orbit icon sizes, global and per-profile wallpapers survive privacy, zero brightness recovery, failed image preservation, appearance panels, private blur, busy account list, labelled toolbar, Chrome and custom palettes, quota colors, five profile layouts from 930x610 to 2560x1440, other tabs at minimum and maximum tested sizes, overview action sizes, filtered sort labels, narrow and wide layouts, smart recommendations and sorting, profile accent and background, privacy, direct CLI polling, 403 HTML redaction, one-minute intervals, desktop close/switch/reopen, CLI guard, cancel, timeout, relaunch failure, resumed chat and active account validation, account-scoped local Codex usage, updated files, partial records, stale, ambiguous, wrong bucket, rejected owner, CLI priority, 12-month heatmap, active time and idle gaps, mini-mode and lock, three widget sizes, wallpaper and privacy, event redaction, integrity checks, quota import validation, calendar navigation, leap year, date selection, avatar privacy, widget render, CLI statuses, empty quota rejection, changed EXE rejection, overview, grouped reset times, private schedule, expiry, groups, notes, manual order, encrypted daily backups, switching history, interval, graph, theme, privacy and lock overlay, compact layout, analytics, timers, pins, sort modes, dates, privacy, notifications logic, DPAPI backup restore and tamper rejection, tray text, 8 simulated profiles, network pause and recovery, schedule, retry, stale badge, weekly-only, cache, search, CSWF merge, duplicate and corruption checks, active login preservation, email matching, DPAPI, switch, rollback, rotated login preservation, quota parsing, external-login sync and WPF render");
+            File.WriteAllText(Path.Combine(output, "result.txt"), "PASS: direct ChatGPT API quota endpoint, Chrome user agent and browser headers, account header, OAuth token refresh, single-use refresh rotation before retry, rotated token persistence, expired ID token handling, 401 refresh retry, 403 HTML without refresh, 429 pause, 5xx and malformed response mapping, weekly-only and reversed windows, quota warm-up payload and headers, warm-up 401 retry, 403 without refresh and 429 pause, auto-ping after reset policy, weekly exhausted skip, timed ping schedule parsing, incoming shared profiles excluded from backups and restore, shared-only vault backup skip without crash, reload incoming shared profile, share flags survive token rotation, ping settings survive save, server URL validation, sharing page render and error state, update manifest parsing, version comparison, HTTPS validation, SHA-256 download verification, wrong hash and size cleanup, update HTTP errors, skip-version setting, update prompt render, reduced motion, press feedback, glass and solid materials, command search, profile drawer, collapsed menu and undo, context menu and privacy, Orbit icon sizes, global and per-profile wallpapers survive privacy, zero brightness recovery, failed image preservation, appearance panels, private blur, busy account list, labelled toolbar, Chrome and custom palettes, quota colors, five profile layouts from 930x610 to 2560x1440, other tabs at minimum and maximum tested sizes, overview action sizes, filtered sort labels, narrow and wide layouts, smart recommendations and sorting, profile accent and background, privacy, direct API polling, 403 HTML redaction, one-minute intervals, desktop close/switch/reopen, CLI guard, cancel, timeout, relaunch failure, resumed chat and active account validation, account-scoped local Codex usage, updated files, partial records, stale, ambiguous, wrong bucket, rejected owner, CLI priority, 12-month heatmap, active time and idle gaps, mini-mode and lock, three widget sizes, wallpaper and privacy, event redaction, integrity checks, quota import validation, calendar navigation, leap year, date selection, avatar privacy, widget render, API statuses, empty quota rejection, changed EXE rejection, overview, grouped reset times, private schedule, expiry, groups, notes, manual order, encrypted daily backups, switching history, interval, graph, theme, privacy and lock overlay, compact layout, analytics, timers, pins, sort modes, dates, privacy, notifications logic, DPAPI backup restore and tamper rejection, tray text, 8 simulated profiles, network pause and recovery, schedule, retry, stale badge, weekly-only, cache, search, CSWF merge, duplicate and corruption checks, active login preservation, email matching, DPAPI, switch, rollback, rotated login preservation, quota parsing, external-login sync and WPF render");
             Shutdown();
         }
         catch (Exception ex)

@@ -45,6 +45,7 @@ public sealed partial class MainWindow
         if(page==1)RenderDates(rows);
         else if(page==2)RenderHealth(rows);
         else if(page==3)RenderActivity(Selected);
+        else if(page==4)RenderSharing();
     }
     private void RenderDates(List<Profile> rows)
     {
@@ -165,34 +166,34 @@ public sealed partial class MainWindow
     {
         if(error=="Нет показаний")return ("Нет показаний квоты","Последние значения сохранены. Повтори проверку позже.");
         if(error==null)return stale?("Нет свежих данных","Проверь соединение и запроси новый замер."):
-            ("Лимиты получены","Официальный клиент ответил. Никаких действий не требуется.");
+            ("Лимиты получены","API ChatGPT ответил. Никаких действий не требуется.");
         if(error.Contains("403") && error.Contains("HTML"))return ("Сервис вернул страницу ошибки · 403",
             "Вместо лимитов пришла HTML-страница. Проверь доступность ChatGPT в своей сети. Это не подтверждает блокировку аккаунта.");
         if(error.Contains("403"))return ("Сервис отклонил запрос · 403","Проверь доступ к ChatGPT. Данные профиля сохранены.");
         if(error.Contains("429"))return ("Слишком много запросов · 429","Проверки приостановлены. Дождись автоматического повтора.");
-        if(error.Contains("вход") || error.Contains("401"))return ("Нужно проверить вход","Войди через официальный Codex. Если это активный профиль, выбери «Сохранить текущий вход».");
+        if(error.Contains("вход") || error.Contains("401") || error.Contains("отозван"))return ("Нужно проверить вход","Войди через официальный Codex. Если это активный профиль, выбери «Сохранить текущий вход», затем повтори проверку.");
         if(error.Contains("рабочее пространство"))return ("Рабочее пространство недоступно","Codex не смог подтвердить рабочее пространство. Проверь доступ к нему в приложении Codex.");
         if(error.StartsWith("Ошибка CLI · ",StringComparison.Ordinal))return (error,"Клиент завершил запрос с ошибкой. Показания сохранены с исходным временем.");
         if(error.Contains("5xx"))return ("Сервис временно недоступен","Подожди до следующего замера. Менять настройки профиля не нужно.");
         if(error.Contains("Тайм"))return ("Превышено время ожидания","Проверь подключение. Если скорость низкая, дождись следующей попытки.");
         if(error.Contains("сеть"))return ("Нет соединения","Проверь интернет и доступность ChatGPT. Программа повторит запрос автоматически.");
         if(error.Contains("Отменено"))return ("Проверка отменена","Нажми «Повторить», когда будешь готов.");
-        return ("Не удалось получить данные","Проверь установку Codex CLI и открой официальный клиент. Затем повтори запрос.");
+        return ("Не удалось получить данные","Проверь подключение и повтори запрос. Для входа в новый аккаунт по-прежнему нужен официальный Codex.");
     }
 
     private void RenderHealth(List<Profile> rows)
     {
         var heading=new DockPanel{Margin=new Thickness(0,0,0,12)};
-        var all=PageAction("Проверить все через CLI",CheckAllLimits,true);
+        var all=PageAction("Проверить все через API",CheckAllLimits,true);
         all.IsEnabled=rows.Count>0 && operation==null && schedule.PauseUntil<=DateTimeOffset.UtcNow;
         DockPanel.SetDock(all,Dock.Right);heading.Children.Add(all);
         heading.Children.Add(Caption("Диагностика",30,null,true));Extra.Children.Add(heading);
         var now=DateTimeOffset.UtcNow;
-        int native=rows.Count(p=>!Old(p) && p.Quotas?.Source=="Codex");
+        int native=rows.Count(p=>!Old(p) && p.Quotas?.Source is ChatGptUsageClient.Source or "Codex");
         int local=rows.Count(FreshLocal);
         int desktop=rows.Count(DesktopFresh);
         var summary=new UniformGrid{Columns=4,Margin=new Thickness(-6,6,-6,16)};
-        summary.Children.Add(StatCard("Codex CLI",native.ToString(),"\uE756"));
+        summary.Children.Add(StatCard("ChatGPT API",native.ToString(),"\uE756"));
         summary.Children.Add(StatCard("События",local.ToString(),"\uE9D9"));
         summary.Children.Add(StatCard("Импорт",desktop.ToString(),"\uE8B5"));
         int stale=rows.Count-native-local-desktop;
@@ -200,7 +201,7 @@ public sealed partial class MainWindow
         Extra.Children.Add(summary);
         HealthTools();
         if(rows.Count==0) Extra.Children.Add(Caption("Нет профилей для проверки.",14,Subtle));
-        var reasons=rows.GroupBy(p=>checkingId==p.Identity.Id? (Title:"Обновление…",Help:"Ожидаем ответ Codex CLI."):
+        var reasons=rows.GroupBy(p=>checkingId==p.Identity.Id? (Title:"Обновление…",Help:"Ожидаем ответ API ChatGPT."):
             FreshLocal(p)?(Title:"Получено из Codex",Help:"Обновляется при работе в Codex. Время указано по последнему событию с лимитами. Прямая проверка выполняется отдельно."):
             DesktopFresh(p)?(Title:"Локальный замер Desktop",Help:"Получены показания для совпадающего профиля. Для следующего замера нужен новый экспорт из Codex."):
             Explain(directErrors.GetValueOrDefault(p.Identity.Id),Old(p)))

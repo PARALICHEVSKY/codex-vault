@@ -91,7 +91,7 @@ internal sealed class CodexClient(string scratch)
 
     private static async Task Initialize(Process process,CancellationToken token)
     {
-        await Send(process, """{"id":1,"method":"initialize","params":{"clientInfo":{"name":"codex_accounts","title":"Codex Vault","version":"2.7.0"},"capabilities":{"experimentalApi":true}}}""");
+        await Send(process, """{"id":1,"method":"initialize","params":{"clientInfo":{"name":"codex_accounts","title":"Codex Vault","version":"2.10.1"},"capabilities":{"experimentalApi":true}}}""");
         await Receive(process,1,token);
         await Send(process, """{"method":"initialized"}""");
     }

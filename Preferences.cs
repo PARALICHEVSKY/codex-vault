@@ -169,7 +169,7 @@ public sealed partial class MainWindow
         var checks=dialog.AddPage("Лимиты","\uE823","Лимиты и уведомления");
         stack=GroupPanel(checks,"Обновление данных");
         int[] intervals=[1,2,5,10,15,30];
-        Choice("Проверка лимитов через CLI",intervals.Select(x=>x+" мин").ToArray(),Array.IndexOf(intervals,options.Minutes),
+        Choice("Проверка лимитов",intervals.Select(x=>x+" мин").ToArray(),Array.IndexOf(intervals,options.Minutes),
             i=>{options.Minutes=intervals[i];schedule.SetMinutes(options.Minutes);SetSyncLabel();});
         AddToggle("Уведомления Windows",options.Alerts,v=>options.Alerts=v);
         Description("Остаток ниже 10%, восстановление квоты, окончание периода через 3 дня и за сутки.");
@@ -178,7 +178,28 @@ public sealed partial class MainWindow
             options.LocalUsage=v;nextLocal=default;Refresh();
         });
         Description("Каждые 12 секунд Vault ищет свежие показания в локальных журналах Codex. Используются только события с однозначной привязкой к профилю. Тексты чатов не сохраняются.");
-        Description("Каждый профиль проверяется через Codex CLI. При отказе 403 повтор через 30 минут. При 429 проверка всех профилей приостанавливается на 5 минут.");
+        AddToggle("Авто-пинг всех аккаунтов после сброса окна", options.AutoPingAll, v => { options.AutoPingAll = v; nextAutoPing = default; Refresh(); });
+        Description("Пинг (Warm-up) отправляет минимальный запрос Codex и запускает новое 5-часовое окно квоты, как в Codex Switcher. После сброса окна Vault пингует каждый аккаунт один раз; если недельный лимит исчерпан — пропускает. Для отдельных профилей авто-пинг включается в редакторе профиля.");
+        AddToggle("Пинги по расписанию", options.TimedPingEnabled, v => { options.TimedPingEnabled = v; nextAutoPing = default; });
+        var timedRow = new DockPanel { Margin = new Thickness(0, 4, 0, 6) };
+        TextBox pingTimesBox = null!;
+        var saveTimes = PageAction("Сохранить", () =>
+        {
+            if (TryNormalizePingTimes(pingTimesBox.Text, out var normalized, out var error))
+            {
+                options.PingTimes = normalized; pingTimesBox.Text = normalized; SaveOptions();
+                Say(normalized.Length == 0 ? "Расписание пингов очищено." : "Расписание пингов сохранено.");
+            }
+            else Say(error, true);
+        }, false, true);
+        DockPanel.SetDock(saveTimes, Dock.Right); timedRow.Children.Add(saveTimes);
+        pingTimesBox = new TextBox { Text = options.PingTimes, Height = 34, Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center,
+            ToolTip = "Например: 08:00, 13:00, 18:00" };
+        System.Windows.Automation.AutomationProperties.SetName(pingTimesBox, "Время пингов по расписанию");
+        timedRow.Children.Add(pingTimesBox);
+        stack.Children.Add(timedRow);
+        Description("Местное время через запятую: 08:00, 13:00, 18:00. В указанную минуту Vault пингует все аккаунты, где не исчерпан недельный лимит. Пропущенные из-за сна минуты не догоняются.");
+        Description("Vault запрашивает лимиты напрямую через API ChatGPT, как Codex Switcher. При отказе 403 повтор через 30 минут для этого профиля. При 429 проверки приостанавливаются на 5 минут. Истёкший токен обновляется автоматически, если Codex и Switcher не используют этот вход одновременно.");
         var protection=dialog.AddPage("Защита и копии","\uE72E");
         stack=GroupPanel(protection,"Блокировка");
         var hello=new Button{Style=(Style)FindResource("BoardAction"),Margin=new Thickness(0,0,0,6),Content=options.Hello?"Отключить Windows Hello":"Включить Windows Hello",MinHeight=32,Padding=new Thickness(8,4,8,4)};
@@ -202,8 +223,7 @@ public sealed partial class MainWindow
         stack.Children.Add(actions);
         var version=dialog.AddPage("О программе","\uE946","Codex Vault");
         stack=GroupPanel(version,"Версия "+LocalRelease.Current);
-        AddReleaseActions(dialog,stack);
-        Note(stack,"Vault проверяет папки версий рядом с этой сборкой.");
+        AddUpdateActions(dialog,stack);
         return dialog;
     }
 
@@ -221,8 +241,10 @@ public sealed partial class MainWindow
             var target=new SaveFileDialog { Filter=filter,AddToRecent=false,FileName=$"CodexAccounts-{DateTime.Now:yyyyMMdd-HHmmss}.cabak" };
             if(target.ShowDialog(this)!=true) return;
             await Run("Сохраняю копию…",_=>{
-                store.ExportLocal(target.FileName);
-                Say("Зашифрованная копия сохранена.");
+                if (!store.ExportLocal(target.FileName))
+                    Say("Нет локальных профилей для копии: входящие общие аккаунты в резервные копии не включаются.");
+                else
+                    Say("Зашифрованная копия сохранена.");
                 return Task.CompletedTask;
             });
             return;

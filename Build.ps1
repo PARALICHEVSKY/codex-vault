@@ -28,7 +28,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
     $exe = Join-Path $release 'CodexAccounts.exe'
     (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash | Set-Content -LiteralPath ($exe + '.sha256') -Encoding Ascii
-    Copy-Item -LiteralPath 'README.md','ThirdPartyNotices.txt' -Destination $release
+    Copy-Item -LiteralPath 'README.md','ThirdPartyNotices.txt','SHARING-DESIGN.md','SHARING.md' -Destination $release
+    Copy-Item -LiteralPath 'server\server.py' -Destination (Join-Path $release 'server.py')
+    if (Test-Path -LiteralPath 'server\publish_update.py') { Copy-Item -LiteralPath 'server\publish_update.py' -Destination (Join-Path $release 'publish_update.py') }
     Write-Output "Release: $exe"
     if ($Verify) {
         $test = Join-Path $OutputRoot ('verify-' + [guid]::NewGuid().ToString('N').Substring(0,8))

@@ -5,14 +5,28 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.7.0** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
+**2.10.1** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
 
 Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
 
+## What's new in 2.10.1
+
+- **Direct quota checks via the ChatGPT API.** Vault fetches remaining quotas and refreshes expired logins itself, following Codex Switcher 0.2.25 (MIT). Codex CLI is no longer launched for every check; it is still used to sign in and switch accounts. On `403` Vault keeps the refresh token and retries later.
+- **Shared access through a self-hosted server.** **Поделиться** in a profile creates a `cv1_…` code; **Общие → Принять** on another PC adds the account without an OpenAI login. Includes a single-device lease, member/code revocation and full close; incoming shared profiles are excluded from backups. See [SHARING.md](SHARING.md) (Russian).
+- **Quota pings (warm-up), like Codex Switcher.** The **Пинг** button starts a new 5-hour window; per-profile auto-ping after reset, global auto-ping and scheduled ping times are available in settings.
+- **Server-side updates.** On startup Vault checks the update manifest and offers the new version with a **Больше не предлагать это обновление** switch. **Настройки → О программе → Проверить обновления** checks manually. The EXE is downloaded over HTTPS, verified by SHA-256, saved next to the current version and launched after a profile backup.
+- **2.10.1:** fixed a restart crash after accepting a shared account on a clean Vault with no local profiles.
+
+Full changelog and Russian user guide: [CHANGELOG.md](CHANGELOG.md).
+
+| Shared access | Update prompt |
+| --- | --- |
+| ![Shared access](docs/sharing.png) | ![Update prompt](docs/update-prompt.png) |
+
 ## First run
 
-1. [Download the Windows ZIP](https://paralichevsky.ru/codex-vault.html?lang=en) and extract it. The .NET runtime is included. If an earlier version is running, quit it from the system tray.
-2. Run `CodexAccounts.exe`. Choose **Аккаунты** (Accounts) → **Добавить аккаунт** (Add account) and follow the prompts for your own profile. Direct quota checks require Codex CLI.
+1. [Download the Windows ZIP](https://paralichevsky.ru/codex-vault.html?lang=en) or get a build from Releases and extract it. The .NET runtime is included. If an earlier version is running, quit it from the system tray.
+2. Run `CodexAccounts.exe`. Choose **Аккаунты** (Accounts) → **Добавить аккаунт** (Add account) and follow the prompts for your own profile. Signing in and switching still use the installed Codex; quotas are checked directly via the ChatGPT API.
 3. Open **Обзор** (Overview). Click a row to inspect a profile or its arrow to preview both quotas. Switching requires a separate click on **Переключить** (Switch). Save your work in Codex first.
 
 ## Reading the dashboard
@@ -24,7 +38,7 @@ Check the overview before starting a long task. In the example above, Studio has
 | Архив / ! | An older reading, excluded from recommendations. A dash means no reading is available. |
 | Выбор Vault | The suggested profile within the current group and search. If only one window is known, Vault uses that window. Ties favor the active profile, then pinned profiles. |
 
-If a check returns **403**, open **Диагностика** (Diagnostics) to see the source and time of the last reading. A failed request does not imply zero quota. If local events are enabled, readings can also update as you work in Codex.
+If a check returns **403** or `403 HTML`, open **Диагностика** (Diagnostics) to see the source and time of the last reading. This is often a Cloudflare block for the current IP/VPN: check whether `chatgpt.com` opens in your browser. A failed request does not imply zero quota. If local events are enabled, readings can also update as you work in Codex.
 
 ## Working in Vault
 
@@ -61,6 +75,6 @@ Use only your own profiles. Before sharing your screen, press **Ctrl + P** and c
 
 Keep backups separate from the source tree. They are tied to the same Windows account and computer. When reporting an issue, share the version, steps and a redacted screenshot. Keep sign-in data, private logs and backups out of issue reports.
 
-[Build and test](START-HERE.md#build) · [Third-party notices](ThirdPartyNotices.txt) · [PARALICHEVSKY](https://paralichevsky.ru/)
+[Build and test](START-HERE.md) · [Changelog](CHANGELOG.md) · [Shared access and server](SHARING.md) (Russian) · [Third-party notices](ThirdPartyNotices.txt) · [PARALICHEVSKY](https://paralichevsky.ru/)
 
 Codex Vault is an independent project. OpenAI does not publish or support it.

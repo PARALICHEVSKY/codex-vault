@@ -96,6 +96,32 @@ public sealed partial class MainWindow
         catch(Exception ex) when(ex is IOException or NotSupportedException or FileFormatException or ArgumentException){}
         Test(ReferenceEquals(good,Backdrop.Source) && options.Wallpaper==path,"invalid photo replaces valid photo");
         Inspect(StyleDialog(),"appearance");
+        var stamp=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        sharesSnapshot=new SharesDto{
+            Owned=[new OwnedShareDto{Id="shr_demo",ProfileId=original.Identity.Id,Label="Рабочий аккаунт",Plan="plus",Email="owner@example.test",State="active",AuthVersion=3,CreatedAt=stamp-3600,
+                Members=[new ShareMemberDto{DeviceId="dev_other",Name="Ноутбук-Студия",State="active",JoinedAt=stamp-1800}],
+                Invites=[new ShareInviteDto{Id="inv_demo",CreatedAt=stamp-600,ExpiresAt=stamp+86400,MaxUses=1,Uses=0,State="active"}],
+                Lease=new ShareLeaseDto{LeaseId="lease_demo",HolderDeviceId="dev_me",HolderName=ShareDevice,IsOwner=true,Mine=true,ExpiresAt=stamp+850}}],
+            Shared=[new SharedAccessDto{ShareId="shr_from_friend",ProfileId="friend|acct",Label="Аккаунт друга",Plan="pro",OwnerName="Максим",OwnerDeviceId="dev_friend",State="active",JoinedAt=stamp-7200,AuthVersion=2,
+                Lease=new ShareLeaseDto{LeaseId="lease_friend",HolderDeviceId="dev_friend",HolderName="Максим",IsOwner=true,Mine=false,ExpiresAt=stamp+700}}]};
+        lastInviteCodes["inv_demo"]="cv1_demoInviteCodeForPreviewOnly1234567890";
+        OpenExtra(4);UpdateLayout();
+        Test(Extra.Children.OfType<DockPanel>().Any() && Extra.Children.Count>=4 && SharingTab.Tag as string=="On","sharing page controls");
+        capture((FrameworkElement)Content,Path.Combine(output,"sharing.png"));
+        sharingError="Сервер общих доступов не ответил вовремя.";
+        RenderExtra();UpdateLayout();capture((FrameworkElement)Content,Path.Combine(output,"sharing-error.png"));
+        sharingError="";sharesSnapshot=null;lastInviteCodes.Clear();
+        var updateManifest=new UpdateManifest{Version="2.11.0",ParsedVersion=new Version(2,11,0),Url="https://48-102-142-158.sslip.io/updates/CodexAccounts-2.11.0.exe",Sha256=new string('a',64),Size=199000000,
+            Notes="• Серверная проверка обновлений при запуске и по кнопке в настройках.\n• Галочка «Больше не предлагать это обновление».\n• Загрузка с проверкой SHA-256, резервная копия профилей и запуск новой версии."};
+        var updatePrompt=BuildUpdatePrompt(this,updateManifest,out var skipUpdateToggle);
+        updatePrompt.ShowInTaskbar=false;updatePrompt.WindowStartupLocation=WindowStartupLocation.Manual;updatePrompt.Left=-16000;updatePrompt.Top=-16000;
+        updatePrompt.Show();
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        updatePrompt.UpdateLayout();
+        Test(skipUpdateToggle.IsChecked==false && updatePrompt.ActualWidth>=540 && updatePrompt.ActualHeight>300,"update prompt layout");
+        capture((FrameworkElement)updatePrompt.Content,Path.Combine(output,"update-prompt.png"));
+        updatePrompt.Close();
+        OpenExtra(2);SetView(false);UpdateLayout();
         TogglePrivacy(this,new RoutedEventArgs());UpdateLayout();
         Test(Backdrop.IsVisible && ReferenceEquals(good,Backdrop.Source) && Backdrop.Opacity==.4 &&
              DetailName.Effect is BlurEffect && !ActiveEmail.Text.Contains('@'),"privacy keeps wallpaper and hides identity");

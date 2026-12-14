@@ -1,12 +1,12 @@
-# Codex Vault 2.7.0 — исходный проект
+﻿# Codex Vault 2.10.1 — исходный проект
 
 Открой папку целиком или файл `CodexAccounts.csproj`. Это настольное приложение для Windows x64 на C# и WPF. Внутреннее имя проекта и EXE — CodexAccounts.
 
 ## Как собрать и проверить
 
-1. Для сборки нужен .NET 10 SDK x64. При необходимости `Build.ps1` может читать путь к SDK из `dotnet.local.txt`. На другом компьютере скрипт ищет `dotnet.exe` в PATH. Первое восстановление пакетов может потребовать доступа к NuGet.
+1. Для сборки нужен .NET 10 SDK x64. На этой машине `Build.ps1` может читать путь к SDK из `dotnet.local.txt`. На другом компьютере скрипт ищет `dotnet.exe` в PATH. Первое восстановление пакетов может потребовать доступа к NuGet.
 2. Запусти `Build.cmd` или выполни в PowerShell команду `.\Build.ps1 -Verify`. Чтобы явно выбрать SDK, используй `.\Build.ps1 -Dotnet "C:\Program Files\dotnet\dotnet.exe" -Verify`.
-3. Готовая сборка появится в `bin\VaultRelease\2.7.0`. Для новой версии папка получит номер из проекта. Отчёт и снимки интерфейса появятся в `bin\VaultRelease\verify-*`. Успешная проверка заканчивается строкой `PASS`. Режим проверки использует тестовые профили.
+3. Готовая сборка появится в `bin\VaultRelease\2.10.1`. Для новой версии папка получит номер из проекта. Отчёт и снимки интерфейса появятся в `bin\VaultRelease\verify-*`. Успешная проверка заканчивается строкой `PASS`. Режим проверки использует тестовые профили и не обращается к сети.
 4. Чтобы собрать без проверки, запусти `.\Build.ps1`. При повторной сборке той же версии закрой ранее запущенный EXE из выходной папки.
 
 ## Где менять интерфейс
@@ -18,29 +18,20 @@
 | `Interaction.cs`, `FrostPane.cs`, `QuickActions.cs` | Анимации, полупрозрачные панели, меню и поиск команд |
 | `Appearance.cs`, `StyleDialog.cs`, `SectionDialog.cs`, `Preferences.cs` | Фон, оформление и настройки |
 | `VaultArt.cs`, `app.ico`, `Visuals.cs` | Логотип, иконка приложения, индикаторы |
+| `ChatGptUsageClient.cs`, `ChatGptUsageClientTests.cs` | Прямой запрос лимитов через API ChatGPT, OAuth-обновление токена и тесты с подменным HTTP-обработчиком |
 | `App.xaml.cs`, `*Tests.cs`, `Synthetic.cswf` | Запуск проверок, тесты и встроенный синтетический образец |
+| `SharingClient.cs`, `Sharing.cs`, `SharingAndPingTests.cs` | Общие доступы: клиент сервера, раздел «Общие», аренда, отзыв, исключение из бэкапов |
+| `Pings.cs` | Пинг квоты (Warm-up): ручной, авто-пинг после сброса окна и общий переключатель |
+| `UpdateClient.cs`, `Updates.cs`, `UpdateTests.cs` | Серверная проверка обновлений, окно предложения, загрузка с SHA-256 и запуск новой версии |
+| `SHARING.md`, `SHARING-DESIGN.md` | Как пользоваться и администрировать сервер общих доступов; исходный проект и ограничения |
+| `server\server.py`, `server\publish_update.py` | Сервер общих доступов (Python 3 + SQLite + AES-256-GCM) и публикация обновлений на 48.102.142.158 |
 
-Файл `UsageClient.cs` сохранён для полноты копии. В версии 2.7.0 он исключён из компиляции в файле проекта. В `README.md` находится руководство пользователя.
+Файл `UsageClient.cs` сохранён для полноты копии. Он исключён из компиляции в файле проекта. В `README.md` находится руководство пользователя и история изменений.
 
-<a id="build"></a>
+## Для передачи другому помощнику
 
-## Build and test
+Можно отправить архив с исходным кодом и описать желаемое изменение. Для работы на этом компьютере можно открыть папку проекта в редакторе с ИИ. Сборочные каталоги, локальный путь к SDK, логи, данные входа, экспорт аккаунтов и резервные копии для этого не нужны.
 
-On Windows x64, install the .NET 10 SDK and open PowerShell in the folder containing `CodexAccounts.csproj`. The first run may need NuGet access.
+Пример запроса
 
-```powershell
-.\Build.ps1 -Verify
-```
-
-The self-contained executable goes to `bin\VaultRelease\2.7.0\CodexAccounts.exe`. Look for `PASS` and the test report in `bin\VaultRelease\verify-*`. To build without running the synthetic tests, omit `-Verify`. Use `-Dotnet` to specify the SDK executable and `-OutputRoot` to redirect build artifacts.
-
-| Files | Purpose |
-| --- | --- |
-| `MainWindow.xaml`, `MainWindow.xaml.cs` | Window layout and controls |
-| `ChromeBoard.cs`, `Overview.cs`, `SmartProfiles.cs` | Dashboard, meters and recommendations |
-| `Interaction.cs`, `FrostPane.cs`, `QuickActions.cs` | Motion, panels and commands |
-| `Appearance.cs`, `StyleDialog.cs`, `SectionDialog.cs`, `Preferences.cs` | Themes and preferences |
-| `VaultArt.cs`, `app.ico`, `Visuals.cs` | Brand and indicators |
-| `App.xaml.cs`, `*Tests.cs`, `Synthetic.cswf` | Verification and synthetic data |
-
-The project excludes the legacy file `UsageClient.cs` from compilation. Keep local settings, private data and build outputs outside commits.
+> Открой START-HERE.md и CodexAccounts.csproj. Внеси следующие изменения в существующий проект WPF, сохрани текущие функции и совместимость настроек. Проверь сборку и тесты через Build.ps1 -Verify на Windows. Если у тебя нет Windows, перечисли непроверенные изменения. Верни изменённые файлы с исходными именами.

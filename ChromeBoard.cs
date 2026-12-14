@@ -151,7 +151,7 @@ public sealed partial class MainWindow
         Board.Margin=new Thickness(width<1100?20:36,0,width<1100?20:36,26);
         Spotlight.Height=ActualHeight<750?193:width<1150?211:242;
         FitSuggestion();
-        CurrentPage.Text=page switch {1=>"Календарь",2=>"Диагностика",3=>"Активность",_=>profile?"Аккаунты":"Обзор"};
+        CurrentPage.Text=page switch {1=>"Календарь",2=>"Диагностика",3=>"Активность",4=>"Общие",_=>profile?"Аккаунты":"Обзор"};
     }
 
     private void RefreshAllClick(object sender,RoutedEventArgs e)=>CheckAllLimits();

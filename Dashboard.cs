@@ -37,6 +37,13 @@ internal sealed class Options
     public bool Private { get; set; }
     public bool Alerts { get; set; } = true;
     public bool LocalUsage {get;set;}=true;
+    public bool AutoPingAll { get; set; }
+    public bool TimedPingEnabled { get; set; }
+    public string PingTimes { get; set; } = "";
+    public Dictionary<string, string> PingLedger { get; set; } = new();
+    public string SharingServer { get; set; } = SharingClient.DefaultServer;
+    public string SharingDeviceName { get; set; } = "";
+    public string SkipUpdateVersion { get; set; } = "";
 
     public bool Reopen { get; set; } = true;
 

@@ -1,4 +1,5 @@
-Lampese/codex-switcher v0.2.25, CSWF format
+Lampese/codex-switcher v0.2.25, CSWF format and direct ChatGPT usage/OAuth refresh flow
+Files adapted: src/api/usage.rs, src/auth/token_refresh.rs (direct quota client and headers)
 MIT License
 
 Copyright (c) 2026 Lampese

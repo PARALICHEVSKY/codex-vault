@@ -75,6 +75,7 @@ public sealed partial class MainWindow : Window
                 activeMonitor.Start();
                 StartDesktopFeatures();CheckIntegrity();
                 StartMonitor();
+                StartStartupUpdateCheck();
             }
         };
         Closed += (_, _) =>
@@ -171,7 +172,8 @@ public sealed partial class MainWindow : Window
         bool active = activeId != null && (item == null || item.Identity.Id == activeId);
         bool hasSearch = !string.IsNullOrWhiteSpace(Search.Text);
         var identity = active ? displayedIdentity : item?.Identity;
-        ActiveBadge.Text = active ? "Активен в Codex" : item != null ? "Сохранённый аккаунт" : "Нет активного входа";
+        ActiveBadge.Text = active ? (item?.Share?.Incoming == true ? "Общий доступ · активен в Codex" : "Активен в Codex") :
+            item != null ? (item.Share?.Incoming == true ? "Общий доступ · " + (options.Private ? "участник" : item.Share.OwnerName ?? "владелец") : "Сохранённый аккаунт") : "Нет активного входа";
         ActiveDot.Fill = active ? new SolidColorBrush(Color.FromRgb(65,231,178)) : Brushes.SlateGray;
         DetailName.Text = item!=null ? NameFor(item) : (active ? "Аккаунт ChatGPT" : "Добавь аккаунт");
         DetailName.ToolTip = DetailName.Text;
@@ -202,6 +204,11 @@ public sealed partial class MainWindow : Window
         SwitchButton.Visibility = !active && item != null ? Visibility.Visible : Visibility.Collapsed;
         RefreshButton.IsEnabled = item != null && operation == null;
         RefreshCaption.Text = "Обновить";
+        ShareButton.Visibility = item != null && item.Share?.Incoming != true ? Visibility.Visible : Visibility.Collapsed;
+        PingButton.IsEnabled = item != null && operation == null;
+        bool autoPing = item != null && (item.Ping?.Auto == true || options.AutoPingAll);
+        PingCaption.Text = autoPing ? "Пинг · авто" : "Пинг";
+        PingButton.ToolTip = "Пинг квоты (Warm-up): минимальный запрос запускает окно 5 часов." + (autoPing ? " Авто-пинг включён." : "");
         var limits = item?.Quotas;
         var first = limits?.Windows.Short;
         var second = limits?.Windows.Long;
@@ -224,9 +231,16 @@ public sealed partial class MainWindow : Window
             limits == null ? "Ждём данные Codex. Лимиты обновляются автоматически." :
             limits.First == null && limits.Second == null ? "Codex пока не вернул лимиты для этого аккаунта." :
             limits.Checked.LocalDateTime.Date == DateTime.Today ?
-            $"Codex CLI · сегодня в {limits.Checked.ToLocalTime():HH:mm}" :
+            $"{SourceName(limits.Source)} · сегодня в {limits.Checked.ToLocalTime():HH:mm}" :
             $"Обновлено {limits.Checked.ToLocalTime():dd.MM в HH:mm}";
     }
+
+    private static string SourceName(string source) => source switch
+    {
+        ChatGptUsageClient.Source => "ChatGPT API",
+        "Codex" => "Codex CLI",
+        _ => source
+    };
 
     private void FitName(object? sender=null,SizeChangedEventArgs? e=null)
     {
@@ -272,7 +286,7 @@ public sealed partial class MainWindow : Window
     private void BusyState(bool busy)
     {
         AddActions.IsEnabled=RefreshButton.IsEnabled=SwitchButton.IsEnabled=EditButton.IsEnabled=
-            PinButton.IsEnabled=ProfileList.IsEnabled=Search.IsEnabled=RefreshAction.IsEnabled=!busy;
+            PinButton.IsEnabled=ProfileList.IsEnabled=Search.IsEnabled=RefreshAction.IsEnabled=ShareButton.IsEnabled=PingButton.IsEnabled=!busy;
         if(busy)RestoreButton.IsEnabled=false;
     }
 
@@ -420,9 +434,8 @@ public sealed partial class MainWindow : Window
         await Run("Переключаю аккаунт…", async token =>
         {
             if(store.ActiveIdentity()?.Id==item.Identity.Id){Say("Этот аккаунт уже активен.");return;}
-            var target=store.Data.Profiles.Single(p=>p.Identity.Id==item.Identity.Id);
-            await ChangeWithDesktop(()=>store.Switch(target),$"Активный аккаунт · {NameFor(item)}",token);
-        });
+            await SwitchToProfileAsync(item,token);
+        }, TimeSpan.FromSeconds(75));
     }
 
     private async void RestoreLogin(object sender, RoutedEventArgs e) => await Run("Возвращаю вход…",
@@ -436,7 +449,7 @@ public sealed partial class MainWindow : Window
             if(schedule.PauseUntil>DateTimeOffset.UtcNow)
                 throw new InvalidOperationException($"Пауза до {schedule.PauseUntil.LocalDateTime:HH:mm} после 429.");
             await CheckAccount(entry.Identity.Id,token);
-            Success("Лимиты обновлены через Codex CLI.");
+            Success("Лимиты обновлены через API ChatGPT.");
         }, TimeSpan.FromSeconds(35));
     }
 
@@ -467,7 +480,16 @@ public sealed partial class MainWindow : Window
         box.Children.Add(new TextBlock { Text="Дата подписки вручную · ДД.ММ.ГГГГ",FontWeight=FontWeights.SemiBold });
         var date = new TextBox { Text=entry.ManualEnd?.ToString("dd.MM.yyyy")??"", MaxLength=10,Margin=new Thickness(0,8,0,6) };
         box.Children.Add(date);
-        box.Children.Add(new TextBlock { Text="Оставь пустым для даты из профиля.", Foreground=(Brush)FindResource("Muted"),Margin=new Thickness(0,0,0,18) });
+        box.Children.Add(new TextBlock { Text="Оставь пустым для даты из профиля.", Foreground=(Brush)FindResource("Muted"),Margin=new Thickness(0,0,0,14) });
+        var pingRow=new DockPanel{Margin=new Thickness(0,0,0,16)};
+        var pingToggle=new CheckBox{Style=(Style)FindResource("Switch"),IsChecked=entry.Ping?.Auto==true};
+        System.Windows.Automation.AutomationProperties.SetName(pingToggle,"Авто-пинг после сброса окна");
+        DockPanel.SetDock(pingToggle,Dock.Right);pingRow.Children.Add(pingToggle);
+        var pingText=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,12,0)};
+        pingText.Children.Add(new TextBlock{Text="Авто-пинг после сброса окна",FontWeight=FontWeights.SemiBold});
+        pingText.Children.Add(new TextBlock{Text="Минимальный запрос запускает новое окно 5 часов (Warm-up, как в Codex Switcher).",Foreground=(Brush)FindResource("Muted"),FontSize=12,TextWrapping=TextWrapping.Wrap});
+        pingRow.Children.Add(pingText);
+        box.Children.Add(pingRow);
         var info=entry.Info??new Details();
         TextBox Input(Panel parent,string caption,string value,int max)
         {
@@ -535,7 +557,14 @@ public sealed partial class MainWindow : Window
         commit=()=>
         {
             if (forget) store.Forget(entry);
-            else store.Rename(entry, options.Private ? entry.Label : field.Text.Trim(),until,info);
+            else
+            {
+                store.Rename(entry, options.Private ? entry.Label : field.Text.Trim(),until,info);
+                var updated=store.Data.Profiles.FirstOrDefault(p=>p.Identity.Id==entry.Identity.Id);
+                bool wantPing=pingToggle.IsChecked==true;
+                if(updated!=null && (updated.Ping?.Auto ?? false)!=wantPing)
+                    store.SetPing(updated,(updated.Ping??new PingInfo()) with {Auto=wantPing});
+            }
             if(group!=null && info.Group!=group)group=null;
             Say(forget ? "Профиль убран." : "Профиль сохранён.");
         };

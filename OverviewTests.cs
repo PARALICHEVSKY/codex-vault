@@ -176,7 +176,7 @@ public sealed partial class MainWindow
             RenderOverview();UpdateLayout();
             if(w is 930 or 2560)
             {
-                foreach(var (index,slug) in new[]{(1,"calendar"),(2,"diagnostics"),(3,"activity")})
+                foreach(var (index,slug) in new[]{(1,"calendar"),(2,"diagnostics"),(3,"activity"),(4,"sharing")})
                 {
                     OpenExtra(index);UpdateLayout();
                     if(Extra.ActualWidth>ExtraView.ViewportWidth+1 || Extra.Children.Count==0)
@@ -244,12 +244,12 @@ public sealed partial class MainWindow
             Test(label.Contains(code) && Explain(label,true).Title!="Не удалось получить данные","diagnosis "+code);
         }
         Test(Old(p with {Quotas=new QuotaSnapshot(new(40,300,null),null,DateTimeOffset.UtcNow,"Switcher")}),"old Switcher values archived");
-        directErrors[p.Identity.Id]="Codex CLI · 403 HTML";
+        directErrors[p.Identity.Id]="ChatGPT API · 403 HTML";
         directErrors[others[0].Identity.Id]="Проверь вход";
         foreach(var id in directErrors.Keys)schedule.Complete(id,DateTimeOffset.Now,false,id==p.Identity.Id);
         Refresh(activeId);CheckIntegrity();OpenExtra(2);Shot("diagnostics");
         Test(Desc<TextBlock>(Extra).Any(t=>t.Text.Contains("403")) && Old(p),"direct status");
-        Test(Desc<Button>(Extra).Any(b=>Equals(b.Content,"Проверить все через CLI")),"direct batch button");
+        Test(Desc<Button>(Extra).Any(b=>Equals(b.Content,"Проверить все через API")),"direct batch button");
         foreach(var id in directErrors.Keys)schedule.Complete(id,DateTimeOffset.Now,true);
         directErrors.Clear();
         foreach(var original in others)store.Rename(original,original.Label,original.ManualEnd,original.Info);

@@ -59,6 +59,7 @@ internal sealed class QuotaSchedule
 public sealed partial class MainWindow
 {
     private readonly QuotaSchedule schedule = new();
+    private readonly ChatGptUsageClient usage = new();
     private readonly DispatcherTimer quotaTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private Task? pendingCheck;
     private bool exitAfterCheck;
@@ -66,7 +67,14 @@ public sealed partial class MainWindow
     private readonly Dictionary<string,string> issues = new();
 
     private readonly Dictionary<string,string> directErrors=new();
-    private string DirectStatus(string id) => directErrors.GetValueOrDefault(id,"Ждём Codex CLI");
+    private string DirectStatus(string id) => directErrors.GetValueOrDefault(id,"Ждём ChatGPT API");
+
+    private static bool OtherSwitcherRunning()
+    {
+        var processes=System.Diagnostics.Process.GetProcessesByName("codex-switcher");
+        try { return processes.Length!=0; }
+        finally { foreach(var process in processes) process.Dispose(); }
+    }
     private void Report(Profile profile, QuotaSnapshot next)
     {
         if(!options.Alerts || tray==null || profile.Quotas is not {} old || next.Checked<=old.Checked ||
@@ -117,6 +125,9 @@ public sealed partial class MainWindow
             return;
         }
         if(DateTimeOffset.UtcNow>=nextInbox){nextInbox=DateTimeOffset.UtcNow.AddSeconds(5);CheckInbox();}
+        ShareSyncTick();
+        AutoPingTick();
+        if (preview || locked || operation != null || pendingCheck != null) return;
         var id = schedule.Next(store.Data.Profiles,activeId,DateTimeOffset.UtcNow);
         if (id == null) return;
         pendingCheck = BackgroundCheck(id);
@@ -152,7 +163,7 @@ public sealed partial class MainWindow
             {
                 token.ThrowIfCancellationRequested();
                 if(schedule.PauseUntil>DateTimeOffset.UtcNow)break;
-                Say($"Запрос к Codex CLI · {++attempted}/{ids.Length}");
+                Say($"Запрос к API ChatGPT · {++attempted}/{ids.Length}");
                 using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(22));
                 try{await CheckAccount(id,timeout.Token);ok++;}
@@ -163,7 +174,7 @@ public sealed partial class MainWindow
             }
             var pause=schedule.PauseUntil>DateTimeOffset.UtcNow?$" · Пауза до {schedule.PauseUntil.LocalDateTime:HH:mm}":"";
             if(ok==ids.Length && ok>0)Success($"Лимиты обновлены · {ok} из {ids.Length}");
-            else Say($"Через CLI · {ok}/{ids.Length}  ·  Отказ 403 · {denied}"+pause,ok!=ids.Length);
+            else Say($"Через API · {ok}/{ids.Length}  ·  Отказ 403 · {denied}"+pause,ok!=ids.Length);
         });
     }
 
@@ -177,38 +188,55 @@ public sealed partial class MainWindow
         {
             var profile = store.Data.Profiles.Single(p => p.Identity.Id == id);
             var active = store.ActiveIdentity()?.Id == id;
+            var input = active ? store.ReadActive() : profile.Auth;
+            if (input == null || Identity.Read(input).Id != id)
+                throw new InvalidDataException("Сменился текущий вход. Повтори проверку.");
             QuotaSnapshot snapshot;
-            if(active && read==null)
+            if(read!=null)
             {
-                snapshot=await CodexClient.ReadCurrentLimits(token);
-                if(store.ActiveIdentity()?.Id!=id)
-                    throw new InvalidDataException("Сменился текущий вход. Повтори проверку.");
+                // Preview simulation keeps the active account read-only.
+                snapshot = await read(input, active ? null : _ => Task.CompletedTask, token);
             }
             else
             {
-                var input = active ? store.ReadActive() : profile.Auth;
-                if (input == null || Identity.Read(input).Id != id)
-                    throw new InvalidDataException("Сменился текущий вход. Повтори проверку.");
+                var original = input;
+                bool otherManager=OtherSwitcherRunning();
+                // Do not rotate a single-use refresh token while another manager or a
+                // running Codex owns the same login.
+                bool canRenew = !otherManager && (!active || !CodexClient.IsRunning()) && ShareAllowsRenewal(profile);
 
-                Task OnRenewed(byte[] renewed)
+                async Task OnRenewed(byte[] renewed)
                 {
-                    if (Identity.Read(renewed).Id != id || store.ActiveIdentity()?.Id == id)
+                    if (Identity.Read(renewed).Id != id)
                         throw new InvalidOperationException("Сменился текущий вход. Повтори проверку.");
-                    store.Save(renewed);
+                    if (active)
+                    {
+                        if (store.ActiveIdentity()?.Id != id)
+                            throw new InvalidOperationException("Сменился текущий вход. Повтори проверку.");
+                        if (CodexClient.IsRunning())
+                            throw new InvalidOperationException("Codex запущен. Закрой его, чтобы обновить вход.");
+                        var live = store.ReadActive();
+                        if (live == null || !live.AsSpan().SequenceEqual(original))
+                            throw new InvalidOperationException("Файл входа изменился. Повтори проверку.");
+                        AtomicFile.Write(store.AuthPath, renewed);
+                        store.Save(renewed);
+                        original = renewed;
+                    }
+                    else
+                    {
+                        if (store.ActiveIdentity()?.Id == id)
+                            throw new InvalidOperationException("Сменился текущий вход. Повтори проверку.");
+                        store.Save(renewed);
+                    }
                     profile = store.Data.Profiles.Single(p=>p.Identity.Id == id);
-                    return Task.CompletedTask;
+                    if (profile.Share is { LeaseId: not null })
+                        await PushIncomingAuthAsync(profile, CancellationToken.None);
+                    return;
                 }
 
-                bool otherManager=false;
-                if(read==null)
-                {
-                    var processes=System.Diagnostics.Process.GetProcessesByName("codex-switcher");
-                    otherManager=processes.Length!=0;
-                    foreach(var process in processes) process.Dispose();
-                }
-                read ??= client.ReadQuotas;
-                // Do not rotate a shared login while Switcher is also monitoring it.
-                snapshot = await read(input, active || otherManager ? null : OnRenewed, token);
+                snapshot = await usage.ReadQuotas(input, canRenew ? OnRenewed : null, token);
+                if (active && store.ActiveIdentity()?.Id != id)
+                    throw new InvalidOperationException("Сменился текущий вход. Повтори проверку.");
             }
             token.ThrowIfCancellationRequested();
             store.SaveQuota(profile, snapshot);
@@ -223,13 +251,15 @@ public sealed partial class MainWindow
             issues[id] = ex switch {
                 InvalidOperationException or InvalidDataException => ex.Message,
                 OperationCanceledException => "Время ожидания истекло. Повторим автоматически.",
-                _ => "Не удалось обновить. Проверь соединение и Codex CLI."
+                _ => "Не удалось обновить. Проверь соединение и доступность ChatGPT API."
             };
             denied=ex.Message.Contains("403");
             directErrors[id]=FailureLabel(ex);
             Journal.Write(directErrors[id] switch {
-                "Codex CLI · 403" or "Codex CLI · 403 HTML"=>EventKind.Denied,"Codex CLI · 429"=>EventKind.Busy,
-                "Codex CLI · 5xx"=>EventKind.Service,"Проверь вход"=>EventKind.SignIn,
+                var s when s.EndsWith("· 403",StringComparison.Ordinal) || s.EndsWith("· 403 HTML",StringComparison.Ordinal)=>EventKind.Denied,
+                var s when s.EndsWith("· 429",StringComparison.Ordinal)=>EventKind.Busy,
+                var s when s.EndsWith("· 5xx",StringComparison.Ordinal)=>EventKind.Service,
+                "Проверь вход"=>EventKind.SignIn,
                 "Тайм-аут" or "Проверь сеть"=>EventKind.Network,_=>EventKind.Client});
             throw;
         }
@@ -245,16 +275,16 @@ public sealed partial class MainWindow
     internal static string FailureLabel(Exception error)
     {
         bool Has(string value)=>error.Message.Contains(value,StringComparison.OrdinalIgnoreCase);
-        if(error is ServiceUnavailable service)return $"Codex CLI · {service.Code}";
-        if(Has("403"))return Has("HTML")?"Codex CLI · 403 HTML":"Codex CLI · 403";
+        if(error is ServiceUnavailable service)return $"{ChatGptUsageClient.Source} · {service.Code}";
+        if(Has("403"))return Has("HTML")?$"{ChatGptUsageClient.Source} · 403 HTML":$"{ChatGptUsageClient.Source} · 403";
         if(Has("рабочее пространство"))return "Не удалось проверить рабочее пространство";
         if(error.Message.StartsWith("Ошибка CLI · ",StringComparison.Ordinal))return error.Message;
-        if(Has("5xx"))return "Codex CLI · 5xx";
+        if(Has("5xx"))return $"{ChatGptUsageClient.Source} · 5xx";
         if(Has("вход"))return "Проверь вход";
         if(Has("сеть"))return "Проверь сеть";
         if(error is OperationCanceledException || Has("Тайм-аут"))return "Тайм-аут";
-        if(Has("окна лимитов") || Has("данные о квотах"))return "Нет показаний";
-        return "Codex CLI недоступен";
+        if(Has("окна лимитов") || Has("данные о квотах") || Has("неожиданный ответ") || Has("некорректн") || Has("Слишком большой ответ"))return "Нет показаний";
+        return "ChatGPT API недоступен";
     }
 
     internal void VerifyPolling()
@@ -299,7 +329,7 @@ public sealed partial class MainWindow
         int direct=fresh.Count-local-desktop;
         SyncLabel.Text = checkingId!=null ? "Обновление…" : schedule.ServiceError is {} code ? $"Пауза · {code}" :
             total==0 ? $"Авто · {options.Minutes} мин" : $"Свежие {fresh.Count}/{total}";
-        SyncLabel.ToolTip=$"Codex CLI · {direct}    /    События · {local}    /    Импорт · {desktop}    /    Нет свежих · {count}";
+        SyncLabel.ToolTip=$"ChatGPT API · {direct}    /    События · {local}    /    Импорт · {desktop}    /    Нет свежих · {count}";
         SyncLabel.Foreground = count > 0 && checkingId == null ? System.Windows.Media.Brushes.PeachPuff : (System.Windows.Media.Brush)FindResource("Muted");
     }
 

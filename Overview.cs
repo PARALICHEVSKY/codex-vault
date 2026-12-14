@@ -55,6 +55,7 @@ public sealed partial class MainWindow
         ActivityTab.Tag=page==3?"On":null;
         CalendarTab.Tag=page==1?"On":null;
         HealthTab.Tag=page==2?"On":null;
+        SharingTab.Tag=page==4?"On":null;
         MoveMarker();
         if(page!=0) RenderExtra();
         else if(options.Overview)RenderOverview();
