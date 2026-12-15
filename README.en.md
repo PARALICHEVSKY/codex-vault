@@ -5,12 +5,13 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.10.7** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
+**2.10.8** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
 
 Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
 
-## What's new in 2.10.7
+## What's new in 2.10.8
 
+- **2.10.8:** the proxy opt-in offer now also appears on sign-in failures (including `403 Country, region, or territory not supported` and `token_exchange_failed`) and on quota/ping failures (403, 5xx, timeout, network, no readings); on Yes Vault checks and saves the proxy, then retries quota checks. Server: fixed a SQLite connection leak that caused HTTP 500 `unable to open database file`.
 - **2.10.7:** shared-access members can be renamed in **Общие → Мои доступы**; the label is stored on the server and shown in the member list and lease holder name. The proxy is no longer enabled by default: on a `403` quota failure Vault briefly explains why and offers to enable `socks5://127.0.0.1:10808`; on Yes it checks, saves and applies the proxy and retries quota checks automatically.
 - **2.10.6:** switching profiles no longer asks for confirmation when Codex fails to exit within 10 seconds. Vault force-closes the Codex process tree (including child `codex.exe` processes) and continues switching; a separate Codex CLI is still left untouched.
 - **2.10.5:** `socks5://127.0.0.1:10808` (Happ) is now the default proxy for new installs and settings without `OpenAiProxy`; the settings status immediately shows the saved proxy. Clear the field to go direct/system proxy.

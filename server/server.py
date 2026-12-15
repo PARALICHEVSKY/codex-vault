@@ -18,6 +18,7 @@ import sqlite3
 import sys
 import threading
 import time
+from contextlib import contextmanager
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -93,11 +94,28 @@ def decrypt_blob(share_id: str, ciphertext: bytes, nonce: bytes) -> bytes:
     return AES.decrypt(nonce, ciphertext, share_id.encode("utf-8"))
 
 
-def db() -> sqlite3.Connection:
+@contextmanager
+def db():
+    """Open a connection, commit on success, roll back on error and always close.
+
+    Python's sqlite3 connection context manager only commits/rolls back; it does
+    not close the connection. A plain `with db() as conn:` here leaked one file
+    descriptor per request until the 1024 FD limit caused HTTP 500 errors.
+    """
     conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys=ON")
-    return conn
+    try:
+        conn.execute("PRAGMA foreign_keys=ON")
+        yield conn
+        conn.commit()
+    except BaseException:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
+    finally:
+        conn.close()
 
 
 def init_db() -> None:

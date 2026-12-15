@@ -344,6 +344,7 @@ public sealed partial class MainWindow : Window
             MoreActions.IsChecked = false;
             var dialog = new SignInWindow(this, byEmail, byEmail ? store.ActiveIdentity()?.Email : null, token)
             {
+                Failed = ConsiderProxyOfferForLogin,
                 Attempt = async (request, ready, ct) =>
                 {
                     var auth = await client.Login(ready, ct);

@@ -9,7 +9,7 @@
     <AssemblyName>CodexAccounts</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>Codex Vault</Product>
-    <Version>2.10.7</Version>
+    <Version>2.10.8</Version>
     <PublishSingleFile Condition="'$(RuntimeIdentifier)'=='win-x64'">true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>

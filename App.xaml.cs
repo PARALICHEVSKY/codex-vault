@@ -100,12 +100,12 @@ public sealed partial class App : Application
             File.WriteAllText(dummy.Exe,"test file");
             try {using var invalid=dummy.Verified();throw new Exception("changed release accepted");}
             catch(InvalidDataException){}
-            if(new DirectoryInfo(AppContext.BaseDirectory) is {Name:"2.10.7",Parent:{} parent} && File.Exists(Path.Combine(parent.FullName,"2.10.6","CodexAccounts.exe")))
+            if(new DirectoryInfo(AppContext.BaseDirectory) is {Name:"2.10.8",Parent:{} parent} && File.Exists(Path.Combine(parent.FullName,"2.10.7","CodexAccounts.exe")))
             {
                 var releases=LocalRelease.Find(parent.FullName).ToList();
                 using var current=releases.Single(x=>x.Number==LocalRelease.Current).Verified();
-                using var prior=releases.Single(x=>x.Number==new Version(2,10,6)).Verified();
-                File.WriteAllText(Path.Combine(output,"releases.txt"),"PASS 2.10.6 / 2.10.7 file versions, paths and SHA-256");
+                using var prior=releases.Single(x=>x.Number==new Version(2,10,7)).Verified();
+                File.WriteAllText(Path.Combine(output,"releases.txt"),"PASS 2.10.7 / 2.10.8 file versions, paths and SHA-256");
             }
             using var eventJson=JsonDocument.Parse("""{"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":18,"windowDurationMins":300}}}}""");
             Need(CodexClient.TryLimitEvent(eventJson.RootElement,out var eventBody) && CodexClient.ParseLimits(eventBody).First?.Remaining==82,"official limit event");

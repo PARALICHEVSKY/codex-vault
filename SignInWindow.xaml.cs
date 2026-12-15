@@ -26,6 +26,7 @@ internal partial class SignInWindow : Window
     private Uri? link;
     private bool closed;
     internal required Func<SignInRequest, Action<Uri>, CancellationToken, Task> Attempt { get; init; }
+    internal Action<Exception>? Failed { get; init; }
     internal Task Pending { get; private set; } = Task.CompletedTask;
 
     internal SignInWindow(MainWindow owner, bool byEmail, string? activeEmail, CancellationToken parent)
@@ -88,6 +89,7 @@ internal partial class SignInWindow : Window
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            Failed?.Invoke(ex);
             if (!closed) ShowError(ex switch
             {
                 InvalidOperationException or InvalidDataException => ex.Message,
