@@ -85,7 +85,7 @@ internal static class WindowsDesktop
             foreach(var p in targets)
             {
                 if(p.HasExited)continue;
-                try {if(force)p.Kill(entireProcessTree:false);else p.CloseMainWindow();}
+                try {if(force)p.Kill(entireProcessTree:true);else p.CloseMainWindow();}
                 catch(InvalidOperationException) when(p.HasExited){}
             }
         };
@@ -115,7 +115,7 @@ internal static class DesktopRestart
         throw new InvalidOperationException("Не удалось открыть окно Codex из трея. Профиль не изменён.");
     }
 
-    internal static async Task Run(DesktopState initial,Func<DesktopState> read,Action<bool> close,Func<bool> confirm,
+    internal static async Task Run(DesktopState initial,Func<DesktopState> read,Action<bool> close,
         Action change,Action open,bool reopen,Action<string> status,CancellationToken token,int retries=40)
     {
         if(initial.SeparateCli || (initial.Cli && !initial.Desktop))
@@ -151,9 +151,12 @@ internal static class DesktopRestart
                 {
                     token.ThrowIfCancellationRequested();
                     var left=read();
-                    if(left.Desktop && !left.SeparateCli && confirm())
+                    if(left.Desktop && !left.SeparateCli)
                     {
+                        // Codex often minimizes to tray instead of exiting on CloseMainWindow.
+                        // After the graceful timeout close its process tree without asking.
                         token.ThrowIfCancellationRequested();
+                        status("Codex не закрылся штатно. Завершаю принудительно…");
                         close(true);
                         await WaitFor(s=>!s.Busy,token);
                     }
@@ -188,9 +191,6 @@ public sealed partial class MainWindow
         var initial=WindowsDesktop.Read();
         string? applied=null;
         void Apply(){change();applied=store.ActiveIdentity()?.Id;}
-        bool confirm()=>MessageBox.Show(this,
-            "Codex не закрылся за 10 секунд. Завершить его принудительно? Несохранённая работа может быть потеряна.",
-            "Переключение профиля",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
         bool reopen=Reopen.IsChecked==true;
         try
         {
@@ -198,7 +198,7 @@ public sealed partial class MainWindow
             var close=WindowsDesktop.Capture(initial.Roots,out var handles);
             try
             {
-                await DesktopRestart.Run(initial,WindowsDesktop.Read,close,confirm,Apply,WindowsDesktop.Open,reopen,msg=>Say(msg),token);
+                await DesktopRestart.Run(initial,WindowsDesktop.Read,close,Apply,WindowsDesktop.Open,reopen,msg=>Say(msg),token);
             }
             finally{foreach(var p in handles)p.Dispose();}
         }

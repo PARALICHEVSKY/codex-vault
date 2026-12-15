@@ -8,7 +8,7 @@ public sealed partial class App
     private static void VerifyDesktopCycle(Action changeProfile,Action<bool> busy)
     {
         DesktopState desktop=new([17],true,true,false),off=new([],false,false,false);
-        void Case(string expected,DesktopState initial,bool reopen=true,bool stuck=false,bool force=false,
+        void Case(string expected,DesktopState initial,bool reopen=true,bool stuck=false,
             bool cancel=false,bool fail=false,bool missing=false,bool apply=false)
         {
             var state=initial;
@@ -30,7 +30,7 @@ public sealed partial class App
             void Open(){trace+="O";if(!missing)state=desktop;}
             try
             {
-                DesktopRestart.Run(initial,()=>state,Close,()=>{trace+="?";return force;},Switch,Open,
+                DesktopRestart.Run(initial,()=>state,Close,Switch,Open,
                     reopen,_=>{},stop.Token,0).GetAwaiter().GetResult();
             }
             catch(InvalidOperationException){trace+="!";}
@@ -47,8 +47,10 @@ public sealed partial class App
         Case("!",new([],false,true,true));
         Case("!",new([17],true,true,true));
         Case("!",new([],true,true,false));
-        Case("C?!",desktop,stuck:true);
-        Case("C?FSO",desktop,stuck:true,force:true);
+        // Codex that ignores CloseMainWindow is force-closed automatically after the graceful timeout, without a prompt.
+        Case("CFSO",desktop,stuck:true);
+        Case("CFS",desktop,stuck:true,reopen:false);
+        Case("C-",desktop,stuck:true,cancel:true);
         Case("CO-",desktop,cancel:true);
         Case("CSOX",desktop,fail:true);
         Case("CSO!",desktop,missing:true);
