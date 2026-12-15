@@ -45,6 +45,7 @@ internal sealed class ShareMemberDto
 {
     public string DeviceId { get; set; } = "";
     public string Name { get; set; } = "";
+    public string Label { get; set; } = "";
     public string State { get; set; } = "";
     public long JoinedAt { get; set; }
     public long? RevokedAt { get; set; }
@@ -306,6 +307,9 @@ internal sealed class SharingClient
     internal async Task<AcceptInviteResultDto> AcceptInviteAsync(string server, string deviceName, string code, CancellationToken token) =>
         await AuthedAsync<AcceptInviteResultDto>(HttpMethod.Post, server, deviceName, "/v1/invites/accept", new { code }, token)
         ?? throw new SharingException(0, "bad_server", "Сервер не подтвердил приглашение.");
+
+    internal async Task RenameMemberAsync(string server, string deviceName, string shareId, string deviceId, string label, CancellationToken token) =>
+        await AuthedAsync<JsonElement>(HttpMethod.Put, server, deviceName, $"/v1/shares/{Uri.EscapeDataString(shareId)}/members/{Uri.EscapeDataString(deviceId)}", new { label }, token);
 
     internal async Task RevokeMemberAsync(string server, string deviceName, string shareId, string deviceId, CancellationToken token) =>
         await AuthedAsync<JsonElement>(HttpMethod.Delete, server, deviceName, $"/v1/shares/{Uri.EscapeDataString(shareId)}/members/{Uri.EscapeDataString(deviceId)}", null, token);

@@ -92,6 +92,12 @@ public sealed partial class MainWindow
             schedule.Pause(service.Code, DateTimeOffset.UtcNow);
             throw;
         }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (ex.Message.Contains("403", StringComparison.Ordinal))
+                MarkProxyFailure(id, FailureLabel(ex));
+            throw;
+        }
         finally
         {
             if (!ok && manual) Journal.Write(EventKind.PingFailed);

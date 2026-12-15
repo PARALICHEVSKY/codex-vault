@@ -417,6 +417,46 @@ public sealed partial class MainWindow
         }, TimeSpan.FromSeconds(25));
     }
 
+    private void RenameMemberFor(string shareId, ShareMemberDto member)
+    {
+        if (operation != null || preview || locked) return;
+        var dialog = new Window
+        {
+            Title = "Имя участника · Codex Vault", Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = Math.Min(520, SystemParameters.WorkArea.Width - 24), SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
+            Background = Background, Foreground = Foreground, FontFamily = FontFamily, FontSize = FontSize, Resources = Resources,
+            UseLayoutRounding = true
+        };
+        var root = new StackPanel { Margin = new Thickness(22, 18, 22, 16) };
+        root.Children.Add(Caption("Кто использует доступ", 21, null, true));
+        var hint = Caption($"Устройство: {member.Name}. Имя видно только тебе в «Мои доступы» и при показе, кто сейчас использует аккаунт. Оставь поле пустым, чтобы вернуть имя устройства.", 13, Subtle);
+        hint.TextWrapping = TextWrapping.Wrap; hint.Margin = new Thickness(0, 6, 0, 10);
+        root.Children.Add(hint);
+        TextBox box = null!;
+        box = new TextBox { Text = (member.Label ?? "").Trim(), MaxLength = 64, Height = 36, VerticalContentAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(box, "Имя участника");
+        root.Children.Add(box);
+        var buttons = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 14, 0, 0) };
+        var save = new Button { Content = "Сохранить", IsDefault = true, Style = (Style)FindResource("Silver") };
+        var cancel = new Button { Content = "Отмена", IsCancel = true, Style = (Style)FindResource("BoardAction"), Margin = new Thickness(0, 0, 9, 0) };
+        save.Click += (_, _) => dialog.DialogResult = true;
+        cancel.Click += (_, _) => dialog.DialogResult = false;
+        DockPanel.SetDock(save, Dock.Right); buttons.Children.Add(save);
+        DockPanel.SetDock(cancel, Dock.Right); buttons.Children.Add(cancel);
+        root.Children.Add(buttons);
+        var wrap = new Grid(); wrap.Children.Add(root); dialog.Content = wrap;
+        BindSwitches(dialog);
+        if (Present(dialog) != true) return;
+        string label = box.Text.Trim();
+        _ = Run("Сохраняю имя участника…", async token =>
+        {
+            await sharingClient.RenameMemberAsync(ShareServer, ShareDevice, shareId, member.DeviceId, label, token);
+            await ReloadSharesAsync(token);
+            RenderExtra();
+            Say(label.Length == 0 ? "Имя участника сброшено на имя устройства." : "Имя участника сохранено: " + label);
+        }, TimeSpan.FromSeconds(25));
+    }
+
     private void RevokeMemberFor(string shareId, ShareMemberDto member)
     {
         if (operation != null || preview || locked) return;
@@ -728,10 +768,17 @@ public sealed partial class MainWindow
             foreach (var m in o.Members.Where(m => m.State == "active"))
             {
                 var row = new DockPanel { Margin = new Thickness(0, 5, 0, 2) };
+                var memberActions = new StackPanel { Orientation = Orientation.Horizontal };
+                memberActions.Children.Add(PageAction("Переименовать", () => RenameMemberFor(o.Id, m), false, true));
                 var revoke = PageAction("Отозвать", () => RevokeMemberFor(o.Id, m), false, true);
                 revoke.Foreground = Brushes.LightSalmon;
-                DockPanel.SetDock(revoke, Dock.Right); row.Children.Add(revoke);
-                row.Children.Add(Caption("Участник: " + m.Name + "   ·   с " + ShortTime(m.JoinedAt), 13.5));
+                memberActions.Children.Add(revoke);
+                DockPanel.SetDock(memberActions, Dock.Right); row.Children.Add(memberActions);
+                string custom = (m.Label ?? "").Trim();
+                string caption = custom.Length > 0
+                    ? "Участник: " + custom + (m.Name.Length > 0 && !string.Equals(custom, m.Name, StringComparison.OrdinalIgnoreCase) ? "  ·  устройство: " + m.Name : "")
+                    : "Участник: " + (m.Name.Length > 0 ? m.Name : m.DeviceId);
+                row.Children.Add(Caption(caption + "   ·   с " + ShortTime(m.JoinedAt), 13.5));
                 block.Children.Add(row);
             }
             var activeInvites = o.Invites.Where(i => i.State == "active").ToList();

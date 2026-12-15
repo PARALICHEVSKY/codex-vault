@@ -43,7 +43,7 @@ internal sealed class Options
     public Dictionary<string, string> PingLedger { get; set; } = new();
     public string SharingServer { get; set; } = SharingClient.DefaultServer;
     public string SharingDeviceName { get; set; } = "";
-    public string OpenAiProxy { get; set; } = CodexAccounts.OpenAiProxy.DefaultProxy;
+    public string OpenAiProxy { get; set; } = "";
     public string SkipUpdateVersion { get; set; } = "";
 
     public bool Reopen { get; set; } = true;

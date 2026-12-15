@@ -135,6 +135,7 @@ public sealed partial class MainWindow
             return;
         }
         if(DateTimeOffset.UtcNow>=nextInbox){nextInbox=DateTimeOffset.UtcNow.AddSeconds(5);CheckInbox();}
+        ProxyOfferTick();
         ShareSyncTick();
         AutoPingTick();
         if (preview || locked || operation != null || pendingCheck != null) return;
@@ -265,6 +266,7 @@ public sealed partial class MainWindow
             };
             denied=ex.Message.Contains("403");
             directErrors[id]=FailureLabel(ex);
+            MarkProxyFailure(id,directErrors[id]);
             Journal.Write(directErrors[id] switch {
                 var s when s.EndsWith("· 403",StringComparison.Ordinal) || s.EndsWith("· 403 HTML",StringComparison.Ordinal)=>EventKind.Denied,
                 var s when s.EndsWith("· 429",StringComparison.Ordinal)=>EventKind.Busy,

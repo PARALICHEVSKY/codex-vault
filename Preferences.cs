@@ -234,7 +234,7 @@ public sealed partial class MainWindow
         proxyRow.Children.Add(proxyBox);
         stack.Children.Add(proxyRow);
         stack.Children.Add(proxyStatus);
-        Description("Прокси используется для лимитов, пингов и входа через Codex CLI. По умолчанию включён socks5://127.0.0.1:10808 (Happ); если VPN-клиент не запущен или порт другой, измени адрес или очисти поле для прямого/системного подключения. «Проверить» показывает внешний IP и регион, которые видит ChatGPT.");
+        Description("Прокси используется для лимитов, пингов и входа через Codex CLI. По умолчанию не задан (напрямую или системный прокси). Если VPN работает только в браузере и лимиты не обновляются, Vault предложит включить socks5://127.0.0.1:10808 (Happ) в один клик. «Проверить» показывает внешний IP и регион, которые видит ChatGPT.");
         var protection=dialog.AddPage("Защита и копии","\uE72E");
         stack=GroupPanel(protection,"Блокировка");
         var hello=new Button{Style=(Style)FindResource("BoardAction"),Margin=new Thickness(0,0,0,6),Content=options.Hello?"Отключить Windows Hello":"Включить Windows Hello",MinHeight=32,Padding=new Thickness(8,4,8,4)};

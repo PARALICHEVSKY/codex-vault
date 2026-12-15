@@ -162,6 +162,9 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_invites_share ON invites(share_id);
             """
         )
+        member_columns = {row["name"] for row in conn.execute("PRAGMA table_info(members)")}
+        if "label" not in member_columns:
+            conn.execute("ALTER TABLE members ADD COLUMN label TEXT")
 
 
 class ApiError(Exception):
@@ -315,11 +318,10 @@ def lease_active(row: sqlite3.Row, now: int | None = None) -> bool:
 def lease_view(conn: sqlite3.Connection, row: sqlite3.Row, viewer_id: str) -> dict | None:
     if not lease_active(row):
         return None
-    holder = conn.execute("SELECT name FROM devices WHERE device_id=?", (row["lease_holder"],)).fetchone()
     return {
         "leaseId": row["lease_id"],
         "holderDeviceId": row["lease_holder"],
-        "holderName": holder["name"] if holder else "Устройство",
+        "holderName": member_display_name(conn, row["id"], row["lease_holder"]),
         "isOwner": row["owner_device_id"] == row["lease_holder"],
         "mine": row["lease_holder"] == viewer_id,
         "expiresAt": row["lease_expires_at"],
@@ -330,6 +332,14 @@ def display_device(device_id: str) -> str:
     with db() as conn:
         row = conn.execute("SELECT name FROM devices WHERE device_id=?", (device_id,)).fetchone()
     return row["name"] if row else "Устройство"
+
+
+def member_display_name(conn: sqlite3.Connection, share_id: str, device_id: str) -> str:
+    member = conn.execute("SELECT label FROM members WHERE share_id=? AND device_id=?", (share_id, device_id)).fetchone()
+    if member is not None and member["label"]:
+        return member["label"]
+    device = conn.execute("SELECT name FROM devices WHERE device_id=?", (device_id,)).fetchone()
+    return device["name"] if device else "Устройство"
 
 
 def require_device(conn: sqlite3.Connection, headers) -> sqlite3.Row:
@@ -379,6 +389,7 @@ def share_summary_owned(conn: sqlite3.Connection, row: sqlite3.Row, viewer_id: s
         members.append({
             "deviceId": m["device_id"],
             "name": m["current_name"] or m["display_name"],
+            "label": m["label"] or "",
             "state": m["state"],
             "joinedAt": m["joined_at"],
             "revokedAt": m["revoked_at"],
@@ -537,6 +548,10 @@ class Handler(BaseHTTPRequestHandler):
                     body = self.read_json(required=False)
                     inv = make_invite(conn, share_id, body.get("ttlHours", 24), body.get("maxUses", 1))
                     return 200, {"invite": inv, "share": share_summary_owned(conn, row, dev_id)}
+                if len(parts) == 5 and parts[3] == "members" and method == "PUT":
+                    if not is_owner:
+                        raise ApiError(403, "forbidden", "Только владелец может переименовать участника.")
+                    return self.rename_member(conn, row, parts[4])
                 if len(parts) == 5 and parts[3] == "members" and method == "DELETE":
                     if not is_owner:
                         raise ApiError(403, "forbidden", "Только владелец может отозвать участника.")
@@ -653,7 +668,7 @@ class Handler(BaseHTTPRequestHandler):
             if blocked is not None:
                 raise ApiError(403, "blocked", "Доступ отозван владельцем.")
             if lease_active(row, now) and row["lease_holder"] != device["device_id"]:
-                holder_name = display_device(row["lease_holder"])
+                holder_name = member_display_name(conn, share_id, row["lease_holder"])
                 raise ApiError(409, "lease_busy", f"Аккаунт сейчас использует {holder_name}.",
                                {"holderName": holder_name, "holderIsOwner": row["lease_holder"] == row["owner_device_id"],
                                 "expiresAt": row["lease_expires_at"]})
@@ -707,6 +722,21 @@ class Handler(BaseHTTPRequestHandler):
         conn.execute("UPDATE shares SET auth_enc=?, nonce=?, auth_version=auth_version+1, plan=? WHERE id=?",
                      (cipher, nonce, info["plan"] or row["plan"], share_id))
         return 200, {"version": row["auth_version"] + 1}
+
+    def rename_member(self, conn: sqlite3.Connection, row: sqlite3.Row, target: str) -> tuple[int, dict]:
+        share_id = row["id"]
+        if not target:
+            raise ApiError(400, "bad_member", "Не указано устройство.")
+        member = conn.execute("SELECT * FROM members WHERE share_id=? AND device_id=?", (share_id, target)).fetchone()
+        if member is None:
+            raise ApiError(404, "member_not_found", "Участник не найден.")
+        body = self.read_json(required=False)
+        raw = body.get("label")
+        label = "" if raw is None else str(raw).strip()[:64]
+        conn.execute("UPDATE members SET label=? WHERE share_id=? AND device_id=?", (label or None, share_id, target))
+        LOG.info("member %s renamed in share %s", target, share_id)
+        return 200, {"ok": True, "deviceId": target, "label": label,
+                     "name": member_display_name(conn, share_id, target)}
 
     def revoke_member(self, conn: sqlite3.Connection, row: sqlite3.Row, target: str) -> tuple[int, dict]:
         share_id = row["id"]
