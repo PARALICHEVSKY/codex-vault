@@ -2,7 +2,7 @@ using System.Windows.Media;
 
 namespace CodexAccounts;
 
-// Both windows use the same scale. Older readings retain a muted version of their hue.
+// Stale values are deliberately neutral.
 internal static class QuotaTone
 {
     private static readonly (int Percent,Color Tint)[] Stops =
@@ -14,10 +14,10 @@ internal static class QuotaTone
     ];
     private static readonly SolidColorBrush Unknown=Frozen(Color.FromRgb(162,162,162));
     private static readonly SolidColorBrush[] Fresh=Enumerable.Range(0,101).Select(Interpolate).Select(Frozen).ToArray();
-    private static readonly SolidColorBrush[] Archive=Fresh.Select(x=>Frozen(Mix(x.Color,Unknown.Color,.53))).ToArray();
+
     internal static SolidColorBrush For(double? remaining,bool archive=false) =>
         remaining is double v && double.IsFinite(v)
-            ? (archive?Archive:Fresh)[(int)Math.Round(Math.Clamp(v,0,100))] : Unknown;
+            ? archive?Unknown:Fresh[(int)Math.Round(Math.Clamp(v,0,100))] : Unknown;
     private static SolidColorBrush Frozen(Color color)
     {
         var b=new SolidColorBrush(color);

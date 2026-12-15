@@ -33,6 +33,11 @@ public sealed partial class MainWindow : Window
         if (!Enum.IsDefined(options.Sort)) options.Sort=SortMode.Active;
         ApplyOpenAiProxy();
         InitializeComponent();
+        options.Notices??=[]; options.ContactLabels??=[];
+        if(options.AlertThreshold is not (5 or 10 or 20))options.AlertThreshold=10;
+        if(options.ReminderDays is not (1 or 3 or 7))options.ReminderDays=3;
+        options.QuietFrom=Math.Clamp(options.QuietFrom,0,23);options.QuietUntil=Math.Clamp(options.QuietUntil,0,23);
+        PaintBell();
         SetupInteraction();
         schedule.SetMinutes(options.Minutes);
         options.Minutes=(int)schedule.Interval.TotalMinutes;
@@ -199,9 +204,12 @@ public sealed partial class MainWindow : Window
         var today=DateOnly.FromDateTime(DateTime.Today);
         Period.Text=Metrics.Period(item,identity,today);
         Period.Visibility=Period.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
-        DayUse.Text=Metrics.Total(item,1,today);
-        WeekUse.Text=Metrics.Total(item,7,today);
-        MonthUse.Text=Metrics.Total(item,30,today);
+        DayTime.Text=ActiveTime(item,1,today) is "—"?"Нет замера":ActiveTime(item,1,today);
+        DayUse.Text="5 ч  "+Metrics.Total(item,1,today).Replace("  /  ","  ·  нед.  ")+" п. п.";
+        WeekTime.Text=ActiveTime(item,7,today) is "—"?"Нет замера":ActiveTime(item,7,today);
+        WeekUse.Text="5 ч  "+Metrics.Total(item,7,today).Replace("  /  ","  ·  нед.  ")+" п. п.";
+        MonthTime.Text=ActiveTime(item,30,today) is "—"?"Нет замера":ActiveTime(item,30,today);
+        MonthUse.Text="5 ч  "+Metrics.Total(item,30,today).Replace("  /  ","  ·  нед.  ")+" п. п.";
         SwitchButton.Visibility = !active && item != null ? Visibility.Visible : Visibility.Collapsed;
         RefreshButton.IsEnabled = item != null && operation == null;
         RefreshCaption.Text = "Обновить";
@@ -280,6 +288,7 @@ public sealed partial class MainWindow : Window
         bool entering=!Notice.IsVisible;
         Notice.Visibility = Visibility.Visible;
         if(entering)Fade(Notice);
+        if(mini && MiniView.FindName("MiniStatus") is TextBlock miniStatus)miniStatus.Text=message;
         Status.Text = message;
         Status.Foreground = new SolidColorBrush(error ? Color.FromRgb(255, 177, 172) : Color.FromRgb(171, 182, 177));
     }

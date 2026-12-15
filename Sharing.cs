@@ -657,12 +657,22 @@ public sealed partial class MainWindow
         var settings = PageAction("Сервер…", EditShareServer, false, true);
         DockPanel.SetDock(settings, Dock.Right); header.Children.Add(settings);
         var titles = new StackPanel();
-        titles.Children.Add(Caption("Общие доступы", 30, null, true));
-        var sub = Caption($"{ShareServer}   ·   устройство: {ShareDevice}", 13, Subtle);
-        sub.TextTrimming = TextTrimming.CharacterEllipsis; sub.ToolTip = sub.Text;
+        var contacts = PageAction("Ники", OpenContactNotes, false, true);
+        contacts.ToolTip = options.Private ? "Список скрыт в режиме приватности" : "Личные заметки на этом компьютере";
+        contacts.IsEnabled = !options.Private;
+        DockPanel.SetDock(contacts, Dock.Right); header.Children.Add(contacts);
+        titles.Children.Add(Caption("Поделиться", 27, null, true));
+        var status = !string.IsNullOrEmpty(sharingError) ? "Обновление не удалось" :
+            sharesSnapshot == null ? "Обновляем список…" :
+            $"Входящие   {sharesSnapshot.Shared.Count(s=>s.State=="active")}      ·      Мои   {sharesSnapshot.Owned.Count(s=>s.State=="active")}";
+        var sub = Caption(status, 13, Subtle);
+        sub.TextTrimming = TextTrimming.CharacterEllipsis;
         titles.Children.Add(sub);
         header.Children.Add(titles);
-        Extra.Children.Add(header);
+        header.Margin = new Thickness(0);
+        var banner = Tile(header, new Thickness(18));
+        banner.Margin = new Thickness(0,0,0,16);
+        Extra.Children.Add(banner);
 
         if (!string.IsNullOrEmpty(sharingError))
         {

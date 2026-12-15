@@ -5,11 +5,20 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.10.8** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
+**2.11.0** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
 
 Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
 
-## What's new in 2.10.8
+## What's new in 2.11.0
+
+- Select the unavailable count to review and refresh just those profiles. Vault now requires two recent readings and compares the lower remaining percentage.
+- Collapse groups, switch to compact rows and follow animated sorting. Both views use matching quota rings and show placeholders while missing readings load in the overview.
+- Click a local profile in mini mode to switch. You can skip the confirmation and turn it back on in settings. Save your work in Codex before switching.
+- Toggle charts between active time and quota use. Expand a reset to see profiles. Ctrl+P hides names and identifying tooltips.
+- Set 5%, 10% or 20% alerts, quiet hours and subscription reminders. The widget shows seven days of usage and when both limits recover.
+- The renamed Share page has local nickname notes, independent of invitations.
+
+## Earlier versions
 
 - **2.10.8:** the proxy opt-in offer now also appears on sign-in failures (including `403 Country, region, or territory not supported` and `token_exchange_failed`) and on quota/ping failures (403, 5xx, timeout, network, no readings); on Yes Vault checks and saves the proxy, then retries quota checks. Server: fixed a SQLite connection leak that caused HTTP 500 `unable to open database file`.
 - **2.10.7:** shared-access members can be renamed in **Общие → Мои доступы**; the label is stored on the server and shown in the member list and lease holder name. The proxy is no longer enabled by default: on a `403` quota failure Vault briefly explains why and offers to enable `socks5://127.0.0.1:10808`; on Yes it checks, saves and applies the proxy and retries quota checks automatically.
@@ -41,8 +50,8 @@ Full changelog and Russian user guide: [CHANGELOG.md](CHANGELOG.md).
 | --- | --- |
 | 5 часов / Неделя | Quota **remaining** over five hours and one week. Green means plenty left, yellow is near half and red is low. |
 | Сброс | The next reset for that window in local time. |
-| Архив / ! | An older reading, excluded from recommendations. A dash means no reading is available. |
-| Выбор Vault | The suggested profile within the current group and search. If only one window is known, Vault uses that window. Ties favor the active profile, then pinned profiles. |
+| Недоступен | A stale, incomplete or missing reading, excluded from recommendations. A dash means no reading is available. |
+| Выбор Vault | The suggested profile within the current group and search. Both windows must have recent readings. Ties favor the active profile, then pinned profiles. |
 
 If a check returns **403** or `403 HTML`, open **Диагностика** (Diagnostics) to see the source and time of the last reading. This is often a Cloudflare block for the current IP/VPN: check whether `chatgpt.com` opens in your browser. A failed request does not imply zero quota. If local events are enabled, readings can also update as you work in Codex.
 

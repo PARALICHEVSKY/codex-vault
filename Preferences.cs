@@ -31,7 +31,7 @@ public sealed partial class MainWindow
     private void ListResized(object sender, SizeChangedEventArgs e) => AdjustList();
     private void AdjustList()
     {
-        if(ProfileList!=null) ProfileList.Tag=options.Compact && ProfileList.ActualHeight<498 ? "Tight" : "Normal";
+        if(ProfileList!=null) ProfileList.Tag=options.Compact && (store.Data.Profiles.Count>=12 || ProfileList.ActualHeight<498) ? "Tight" : "Normal";
     }
 
     private void UpdateTools()
@@ -96,7 +96,7 @@ public sealed partial class MainWindow
         foreach(SortMode key in Enum.GetValues<SortMode>())
         {
             var option=new MenuItem {Header=OrderTitles[(int)key], IsChecked=options.Sort==key, Padding=new Thickness(10,6,8,6)};
-            option.Click+=(_,_)=>{options.Sort=key;SaveOptions();Refresh();if(ProfileList.SelectedItem is {} picked) ProfileList.ScrollIntoView(picked);};
+            option.Click+=(_,_)=>ApplySort(key);
             menu.Items.Add(option);
         }
         ShowPopup(menu);
@@ -149,6 +149,9 @@ public sealed partial class MainWindow
         AddToggle("Запускать в трее вместе с Windows",startup,v=>{if(!preview) Options.Startup=v;});
         AddToggle("Учитывать время в активном окне",options.TrackTime,v=>{options.TrackTime=v;previousProfile=null;FlushTime();});
         Description("Время учитывается при работе в окне Codex или ChatGPT. Простой больше двух минут исключён.");
+        AddToggle("Подтверждать переключение в мини-режиме",options.ConfirmMini,v=>options.ConfirmMini=v);
+        AddToggle("Компактный список профилей",options.Compact,v=>{options.Compact=v;Refresh();});
+        AddToggle("Разделять профили по группам в обзоре",options.GroupRows,v=>{options.GroupRows=v;QueueRender();});
         stack=GroupPanel(general,"Быстрые действия");
         foreach(var (action,keys) in new[]{("Палитра команд","Ctrl + K"),("Календарь","Ctrl + Shift + K"),("Поиск профиля","Ctrl + F"),("Скрыть имена и почту","Ctrl + P"),("Мини-режим","Ctrl + M"),("Виджет","Ctrl + W"),("Обзор и профиль","Ctrl + D")})
         {
@@ -165,6 +168,9 @@ public sealed partial class MainWindow
         AddToggle("Кольца вместо полос",options.Rings,v=>{options.Rings=v;UpdateWidget();});
         AddToggle("Название профиля",options.WidgetName,v=>{options.WidgetName=v;UpdateWidget();});
         AddToggle("Время до сброса",options.WidgetReset,v=>{options.WidgetReset=v;UpdateWidget();});
+        AddToggle("График расхода за 7 дней",options.WidgetHistory,v=>{options.WidgetHistory=v;UpdateWidget();});
+        RangeRow(stack,"Непрозрачность",55,100,options.WidgetOpacity," %",v=>{options.WidgetOpacity=v;SaveOptions();UpdateWidget();});
+        Note(stack,"При наведении видны оба времени сброса. Если лимит исчерпан, виджет показывает, когда ожидается его восстановление.");
         Note(stack,"Показать или скрыть виджет можно сочетанием Ctrl + W.");
         var checks=dialog.AddPage("Лимиты","\uE823","Лимиты и уведомления");
         stack=GroupPanel(checks,"Обновление данных");
@@ -172,7 +178,16 @@ public sealed partial class MainWindow
         Choice("Проверка лимитов",intervals.Select(x=>x+" мин").ToArray(),Array.IndexOf(intervals,options.Minutes),
             i=>{options.Minutes=intervals[i];schedule.SetMinutes(options.Minutes);SetSyncLabel();});
         AddToggle("Уведомления Windows",options.Alerts,v=>options.Alerts=v);
-        Description("Остаток ниже 10%, восстановление квоты, окончание периода через 3 дня и за сутки.");
+        var levels=new[]{5,10,20};
+        Choice("Предупреждать при остатке",["5%","10%","20%"],Array.IndexOf(levels,options.AlertThreshold),i=>options.AlertThreshold=levels[i]);
+        var reminders=new[]{1,3,7};
+        Choice("Окончание подписки",["За сутки","За 3 дня и сутки","За 7 дней и сутки"],Array.IndexOf(reminders,options.ReminderDays),i=>options.ReminderDays=reminders[i]);
+        AddToggle("Тихие часы",options.Quiet,v=>options.Quiet=v);
+        var hours=Enumerable.Range(0,24).Select(h=>$"{h:00}:00").ToArray();
+        Choice("Начало тишины",hours,options.QuietFrom,i=>options.QuietFrom=i);
+        Choice("Конец тишины",hours,options.QuietUntil,i=>options.QuietUntil=i);
+        Description("В тихие часы события видны только под колокольчиком. Одинаковое время отключает тишину. Запоминаются 60 последних событий.");
+
         stack=GroupPanel(checks,"Источники лимитов");
         AddToggle("Получать лимиты из событий Codex",options.LocalUsage,v=>{
             options.LocalUsage=v;nextLocal=default;Refresh();
@@ -266,6 +281,7 @@ public sealed partial class MainWindow
     {
         if(preview || operation!=null) return;
         var dialog=SettingsDialog(out var save, out var restore);
+        if(sender==Bell && dialog is SectionDialog section)section.Select(2);
         bool exporting=false;
         save.Click+=(_,_)=>{exporting=true;dialog.DialogResult=true;};
         restore.Click+=(_,_)=>dialog.DialogResult=true;

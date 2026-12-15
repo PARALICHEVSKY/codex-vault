@@ -22,7 +22,7 @@ public sealed partial class MainWindow
         var empty=profile with {Label="Empty",Pinned=true,Quotas=new(new(0,300,null),new(75,10080,null),now)};
         var stale=profile with {Label="Stale",Pinned=true,Quotas=new(new(100,300,null),new(100,10080,null),now)};
         var smart=SmartProfiles.Order([stale,weak,empty,balanced,unmeasured,weeklyOnly],null,x=>x==stale).ToList();
-        Assert(smart.SequenceEqual([balanced,weeklyOnly,weak,stale,unmeasured,empty]),"smart grouping, tighter window and weekly-only");
+        Assert(smart.SequenceEqual([balanced,weak,weeklyOnly,stale,unmeasured,empty]),"smart grouping, tighter window and weekly-only");
         Assert(Suggested([unmeasured,empty])==null,"no unusable suggestion");
         var measured = profile.Record(next);
         Assert(Metrics.Total(measured,1,today)=="12  /  2" && Metrics.Total(measured,7,today.AddDays(5))=="12  /  2"

@@ -230,7 +230,7 @@ public sealed partial class MainWindow
                 if(LocalOrDesktop(p) && directErrors.TryGetValue(id,out var failure))
                     info.Children.Add(Caption("Прямая проверка · "+failure,12,Brushes.PeachPuff));
                 var time=schedule.Retry(id);
-                var last=p.Quotas is {} q?(Old(p)?"Архив · ":"")+$"{q.Source} · {q.Checked.LocalDateTime:dd.MM HH:mm}":"Ожидаем данные";
+                var last=p.Quotas is {} q?(Old(p)?"Недоступен · ":"")+$"{q.Source} · {q.Checked.LocalDateTime:dd.MM HH:mm}":"Ожидаем данные";
                 info.Children.Add(Caption(last+(time>now?$"    /    Повтор в {time.LocalDateTime:HH:mm}":""),12,Subtle));
                 line.Children.Add(info);
                 content.Children.Add(new Border{Child=line,BorderBrush=VaultArt.Paint("2C2C2C"),BorderThickness=new Thickness(0,1,0,0),Padding=new Thickness(0,5,0,5)});

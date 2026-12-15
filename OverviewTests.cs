@@ -44,9 +44,19 @@ public sealed partial class MainWindow
         Refresh(activeId);
         SetView(true);
         UpdateLayout();
-        Test(AccountGrid.Children.Count==9 && ProfileRail.Visibility==Visibility.Collapsed && SuggestionButton.Tag!=null,"overview controls");
+        Test(AccountGrid.Children.OfType<Button>().Count(b=>b.Tag is string)==8 && ProfileRail.Visibility==Visibility.Collapsed && SuggestionButton.Tag!=null,"overview controls");
         Test(Counts.Children.Count==4 && ProfileList.Items.Count==8 && ResetSchedule.Children.Count==2 && ChartArea.Children.Count==7,"group identical resets for eight profiles");
-        Test(ResetSchedule.Children[0] is Border {Child:Grid {ToolTip:string names}} && names.Contains(active.Label),"schedule profile hint");
+        var groupHead=AccountGrid.Children.OfType<Button>().First(b=>Equals(b.ToolTip,"Свернуть группу"));
+        groupHead.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Test(AccountGrid.Children.OfType<Button>().Count(b=>b.Tag is string)<8,"fold group");
+        AccountGrid.Children.OfType<Button>().First(b=>Equals(b.ToolTip,"Развернуть группу")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Test(AccountGrid.Children.OfType<Button>().Count(b=>b.Tag is string)==8,"expand group");
+        Test(Suggested([active with{Quotas=new QuotaSnapshot(new(96,300,DateTimeOffset.Now.AddMinutes(40)),null,DateTimeOffset.Now)}])==null,"skip partial readings");
+        Test(ResetSchedule.Children[0] is Border {Child:StackPanel resetBox} && resetBox.Children[0] is Button {Content:Grid {ToolTip:string names}} && names.Contains(active.Label),"schedule profile hint");
+        ToggleUnit(this,new());
+        Test(OverviewUnit.Content as string=="Лимиты" && ChartArea.Children.Count==7,"time chart");
+        ToggleUnit(this,new());
+        Test(OverviewUnit.Content as string=="Время","quota chart");
         RenderSchedule([],DateTimeOffset.Now);
         Test(ResetSchedule.Children[0] is TextBlock,"empty schedule");
         var sampleTime=DateTimeOffset.Now;
@@ -64,7 +74,7 @@ public sealed partial class MainWindow
                 if(!button.IsVisible)continue;
                 var surface=(Border)button.Template.FindName("Surface",button);
                 var content=(ContentPresenter)button.Template.FindName("ActionContent",button);
-                Test(Math.Abs(button.ActualHeight-40)<1 && surface.CornerRadius==new CornerRadius(10),"action shape "+button.Name);
+                Test(Math.Abs(button.ActualHeight-40)<1 && surface.CornerRadius==new CornerRadius(14),"action shape "+button.Name);
                 Test(content.ActualWidth+button.Padding.Left+button.Padding.Right<=button.ActualWidth+1 &&
                      content.ActualHeight<=button.ActualHeight,"action label "+button.Name);
             }
@@ -104,12 +114,33 @@ public sealed partial class MainWindow
         VerifySizes(output,capture);
         VerifyInterface(output,capture);
         VerifyVault(output,capture);Verify22(output,capture);
+        var now=DateTimeOffset.Now;
+        var limits=new QuotaSnapshot(new(0,300,now.AddHours(1)),new(0,10080,now.AddDays(2)),now);
+        Test(BlockingReset(limits)==now.AddDays(2) && BlockingReset(limits with{First=new(0,300,null)})==null,"both windows must recover");
+        Test(IsQuiet(23,23,8) && IsQuiet(7,23,8) && !IsQuiet(8,23,8) && !IsQuiet(12,9,9),"quiet intervals");
+        Test(TimeText(61)=="1 мин" && TimeText(3660)=="1 ч 1 мин","elapsed time");
+        RememberNotice("Аккаунт 01","Осталось 9% за 5 часов");
+        Test(Unread.Visibility==Visibility.Visible,"notice badge");
+        OpenNotices(this,new());UpdateLayout();capture((FrameworkElement)Content,Path.Combine(output,"inbox.png"));
+        Test(options.Notices.All(n=>n.Seen) && Unread.Visibility==Visibility.Collapsed,"read notices");
+        CloseSurface();options.Notices.Clear();PaintBell();
+        var prompt=MiniPrompt(p,out var check);
+        prompt.WindowStartupLocation=WindowStartupLocation.Manual;prompt.Left=prompt.Top=-16000;
+        prompt.Show();prompt.UpdateLayout();Test(check.IsChecked==false,"confirm switch by default");
+        capture((FrameworkElement)prompt.Content,Path.Combine(output,"confirm-mini.png"));prompt.Close();
         duration=30;options.CustomPalette=true;options.Theme=1;ApplyTheme();RenderOverview();UpdateLayout();
         Test(ChartArea.Children.Count==30,"month view");
         capture((FrameworkElement)Content,Path.Combine(output,"iris.png"));
         duration=7;options.Private=true;Refresh();RenderOverview();
         Test(!ChartTitle.Text.Contains(active.Label),"private graph");
-        Test(ResetSchedule.Children[0] is Border {Child:Grid {ToolTip:string hidden}} && !hidden.Contains(active.Label) && !hidden.Contains('@'),"private schedule");
+        var privateBox=(StackPanel)((Border)ResetSchedule.Children[0]).Child;
+        var reveal=(Button)privateBox.Children[0];
+        Test(reveal.Content is Grid {ToolTip:null},"private schedule tooltip");
+        var masked=(WrapPanel)privateBox.Children[1];
+        if(masked.Visibility!=Visibility.Visible)reveal.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Test(masked.Visibility==Visibility.Visible && masked.Children.Count>1 && masked.Children.OfType<Border>().All(x=>
+            x.Child is TextBlock t && t.Text.StartsWith("Аккаунт ") && !t.Text.Contains('@') &&
+            t.Effect is System.Windows.Media.Effects.BlurEffect && !ToolTipService.GetIsEnabled(t)),"private schedule names");
         options.Hello=true;Lock();
         Test(ScreenLock.Visibility==Visibility.Visible && Workspace.Visibility==Visibility.Collapsed,"lock overlay");
         locked=false;ScreenLock.Visibility=Visibility.Collapsed;Workspace.Visibility=Visibility.Visible;
@@ -165,8 +196,12 @@ public sealed partial class MainWindow
                     throw new InvalidOperationException("profile colors do not agree");
                 SetView(true);UpdateLayout();Shot("mixed-overview");
                 if(!Equals(SuggestionButton.Tag,selected.Identity.Id) || !SyncLabel.Text.Contains("1/8") ||
-                   AccountGrid.Children.OfType<Button>().Count(b=>b.ToolTip?.ToString()?.StartsWith("Архив")==true)!=7)
+                   AccountGrid.Children.OfType<Button>().Count(b=>b.ToolTip?.ToString()?.StartsWith("Недоступен")==true)!=7)
                     throw new InvalidOperationException("archive must be labelled and excluded from recommendation");
+                SelectStatus(2);UpdateLayout();
+                if(VisibleTotal.Text!="7" || ReviewMissing.Visibility!=Visibility.Visible)throw new InvalidOperationException("availability filter");
+                Shot("unavailable");SelectStatus(2);
+                if(VisibleTotal.Text!="8")throw new InvalidOperationException("availability reset");
                 Refresh(selected.Identity.Id);
             }
             SetView(true);UpdateLayout();

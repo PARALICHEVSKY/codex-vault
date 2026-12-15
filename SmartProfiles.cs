@@ -17,9 +17,12 @@ internal static class SmartProfiles
         return a is {} x && b is {} y ? Math.Min(x,y) : a??b;
     }
 
+    internal static bool Complete(Profile p) =>
+        p.Quotas?.Windows.Short?.Minutes==300 && p.Quotas?.Windows.Long?.Minutes==10080;
+
     internal static IEnumerable<Profile> Order(IEnumerable<Profile> rows,string? active,Func<Profile,bool> old) =>
         rows.Select(p=>(p,value:old(p)?null:Reserve(p)))
-            .OrderBy(x=>x.value is >0?0:x.value==null?1:2)
+            .OrderBy(x=>x.value is >0?(Complete(x.p)?0:1):x.value==null?2:3)
             .ThenByDescending(x=>x.value)
             .ThenByDescending(x=>x.p.Identity.Id==active)
             .ThenByDescending(x=>x.p.Pinned)
@@ -34,7 +37,7 @@ public sealed partial class MainWindow
             Metrics.Sort(profiles,options.Sort,active,DateTimeOffset.Now);
 
     private Profile? Suggested(IEnumerable<Profile> profiles) =>
-        SmartProfiles.Order(profiles,activeId,Old).FirstOrDefault(p=>!Old(p) && SmartProfiles.Reserve(p)>0);
+        SmartProfiles.Order(profiles,activeId,Old).FirstOrDefault(p=>!Old(p) && SmartProfiles.Complete(p) && SmartProfiles.Reserve(p)>0);
 
     private void ShowSuggestion(List<Profile> profiles)
     {
@@ -45,8 +48,10 @@ public sealed partial class MainWindow
         FitSuggestion();
         Suggestion.ToolTip=Suggestion.Text;
         BlurIdentity(Suggestion,best!=null);
-        SuggestionNote.Text=best==null ? (profiles.Count==0?"Добавь профиль или измени фильтр.":"Нет свежих замеров с доступным остатком.") :
-            (current?"Уже активен":"Лучший остаток среди доступных")+"   ·   "+best.Quotas!.Checked.LocalDateTime.ToString("HH:mm");
+        SuggestionNote.Text=best==null
+            ? (profiles.Count==0?"Добавь профиль или измени фильтр.":"Нет двух свежих лимитов с доступным остатком.")
+            : $"{(current?"Уже активен":"Лучший запас")}  ·  5 ч {best.Quotas!.Windows.Short!.Remaining:0.#}%  ·  неделя {best.Quotas.Windows.Long!.Remaining:0.#}%";
+        SuggestionNote.ToolTip="Сравниваем меньший остаток из двух свежих лимитов. При равенстве остаётся активный профиль.";
         DialShort.Update(best?.Quotas?.Windows.Short,"5 часов");
         DialLong.Update(best?.Quotas?.Windows.Long,"Неделя");
         SuggestionButton.IsEnabled=operation==null;

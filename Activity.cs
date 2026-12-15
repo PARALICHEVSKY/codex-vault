@@ -40,6 +40,7 @@ public sealed partial class MainWindow
     private string? previousProfile;
     private readonly Dictionary<(string Id,DateOnly Day),int> elapsed=[];
     private int heatMetric;
+    private bool explicitMetric;
     private void TrackTime(DateTimeOffset now,string? id)
     {
         var seconds=(int)Math.Round((now-previousSample).TotalSeconds);
@@ -116,13 +117,17 @@ public sealed partial class MainWindow
         Extra.Children.Add(header);
         if(profile==null){Extra.Children.Add(Caption("Открой «Аккаунты» и выбери профиль для просмотра активности.",15,Subtle));return;}
         string PP(double? n)=>n==null?"—":$"{n:0.#}";
+        if(!explicitMetric)heatMetric=data.Values.Any(d=>d.Seconds>0)?0:data.Values.Any(d=>d.Short!=null)?1:data.Values.Any(d=>d.Week!=null)?2:0;
         double? Value(UsageDay? d)=>heatMetric switch {1=>d?.Short,2=>d?.Week,_=>d?.Seconds>0?d.Seconds/60d:null};
         var overview=new UniformGrid{Columns=3,Margin=new Thickness(-6,4,-6,16)};
         foreach(var (period,title) in new[]{(1,"Сегодня"),(7,"За 7 дней"),(30,"За 30 дней")})
         {
             var amount=TimeText(data.Values.Where(d=>d.Day>today.AddDays(-period)).Sum(d=>d.Seconds));
-            overview.Children.Add(StatCard(title,amount,period==1?"\uE823":period==7?"\uE8C0":"\uE787",
-                "Время в окне и расход за 5 часов / неделю",Metrics.Total(profile,period,today)+" п. п."));
+            var totals=Metrics.Total(profile,period,today).Split("  /  ");
+            var measured=amount!="—";
+            var consumption=$"5 ч  {totals[0]}  ·  нед.  {totals[1]} п. п.";
+            overview.Children.Add(StatCard(title,measured?amount:totals[heatMetric==2?1:0]=="—"?"—":totals[heatMetric==2?1:0]+" п. п.",period==1?"\uE823":period==7?"\uE8C0":"\uE787",
+                "Время в окне и расход за 5 часов / неделю",measured?consumption:(heatMetric==2?"Неделя":"5 часов")+" · время не записано"));
         }
         Extra.Children.Add(overview);
         var map=new StackPanel();
@@ -131,7 +136,7 @@ public sealed partial class MainWindow
         for(int i=labels.Length-1;i>=0;i--)
         {
             int m=i;
-            var button=PageAction(labels[i],()=>{heatMetric=m;RenderExtra();},i==heatMetric,true);
+            var button=PageAction(labels[i],()=>{explicitMetric=true;heatMetric=m;RenderExtra();},i==heatMetric,true);
             DockPanel.SetDock(button,Dock.Right);tools.Children.Add(button);
         }
         tools.Children.Add(Caption("Последние 12 месяцев",19,null,true));map.Children.Add(tools);

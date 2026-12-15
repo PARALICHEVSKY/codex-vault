@@ -87,9 +87,9 @@ public sealed partial class MainWindow
     }
     private void Report(Profile profile, QuotaSnapshot next)
     {
-        if(!options.Alerts || tray==null || profile.Quotas is not {} old || next.Checked<=old.Checked ||
+        if(tray==null || profile.Quotas is not {} old || next.Checked<=old.Checked ||
             DateTimeOffset.UtcNow-next.Checked>TimeSpan.FromMinutes(4)) return;
-        var alerts=new[]{Metrics.Alert(old.Windows.Short,next.Windows.Short,next.Checked),Metrics.Alert(old.Windows.Long,next.Windows.Long,next.Checked)}
+        var alerts=new[]{Metrics.Alert(old.Windows.Short,next.Windows.Short,next.Checked,options.AlertThreshold),Metrics.Alert(old.Windows.Long,next.Windows.Long,next.Checked,options.AlertThreshold)}
             .Where(s=>s!=null).ToArray();
         if(alerts.Length==0) return;
         var number=store.Data.Profiles.FindIndex(p=>p.Identity.Id==profile.Identity.Id)+1;
@@ -164,10 +164,18 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void CheckAllLimits()
+    private void CheckAllLimits()=>CheckBatch(null);
+    private void UpdateMissing(object sender,RoutedEventArgs e)
     {
-        await Run("Проверяю лимиты всех профилей…",async token=>{
-            var ids=store.Data.Profiles.OrderByDescending(p=>p.Identity.Id==activeId)
+        if(locked || operation!=null || boardFilter!=2)return;
+        var ids=ProfileList.Items.Cast<ProfileRow>().Select(r=>r.Profile).Where(p=>Category(p)==2)
+            .Select(p=>p.Identity.Id).ToHashSet();
+        if(ids.Count>0)CheckBatch(ids);
+    }
+    private async void CheckBatch(HashSet<string>? scope)
+    {
+        await Run(scope==null?"Проверяю лимиты всех профилей…":"Проверяю недоступные профили…",async token=>{
+            var ids=store.Data.Profiles.Where(p=>scope==null || scope.Contains(p.Identity.Id)).OrderByDescending(p=>p.Identity.Id==activeId)
                 .Select(p=>p.Identity.Id).ToArray();
             int ok=0,attempted=0,denied=0;
             foreach(string id in ids)

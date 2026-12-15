@@ -58,12 +58,17 @@ public sealed class Meter : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         var c = new Point(ActualWidth/2, ActualHeight/2);
-        double size = Math.Min(ActualWidth, ActualHeight), r = size*.45;
-        var stroke = size*.064;
-        dc.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromRgb(55,55,55)),stroke), c, r,r);
-        var remaining=(double)GetValue(DisplayProperty);
+        DrawRing(dc,c,Math.Min(ActualWidth,ActualHeight),Accent,(double)GetValue(DisplayProperty));
+    }
+    internal static void DrawRing(DrawingContext dc,Point c,double size,Brush ink,double remaining)
+    {
+        if(size<=0)return;
+        var r=size*.45;
+        var stroke=size*.053;
+        dc.DrawEllipse(new RadialGradientBrush(Color.FromRgb(14,17,18),Color.FromRgb(28,32,33)),
+            new Pen(VaultArt.Paint("394041"),stroke),c,r,r);
         if (remaining is not > 0) return;
-        var pen = new Pen(Accent,stroke) { StartLineCap=PenLineCap.Round, EndLineCap=PenLineCap.Round };
+        var pen = new Pen(ink,stroke) { StartLineCap=PenLineCap.Round, EndLineCap=PenLineCap.Round };
         if (remaining >= 100) { dc.DrawEllipse(null, pen,c,r,r); return; }
         var a = remaining*Math.PI/50;
         var arc = new StreamGeometry();

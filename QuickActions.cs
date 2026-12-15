@@ -116,7 +116,7 @@ public sealed partial class MainWindow
             Note(group,q?.Reset is {} r?$"Сброс {r.LocalDateTime:dd.MM · HH:mm}":"Сброс неизвестен");
         }
         Block("5 часов",p.Quotas?.Windows.Short);Block("Неделя",p.Quotas?.Windows.Long);
-        Note(body,(Old(p)?"Архив  ·  ":"")+Diagnosis(p));
+        Note(body,(Old(p)?"Недоступен  ·  ":"")+Diagnosis(p));
         panel.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         Surface(panel,true);exit.Focus();
     }

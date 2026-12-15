@@ -62,9 +62,20 @@ public sealed partial class MainWindow
         top.Children.Add(new VaultArt{Mark=true,Width=28,Height=28,Margin=new Thickness(0,0,9,0)});
         top.Children.Add(Caption("Codex Vault",18,Accent,true));
         DockPanel.SetDock(top,Dock.Top);body.Children.Add(top);
-        var foot=Caption(SyncLabel.Text+"     ·     5 ч   /   неделя",12,Subtle);
+        var foot=Caption(SyncLabel.Text,12,Subtle);
         foot.Margin=new Thickness(0,9,0,0);
+        foot.TextWrapping=TextWrapping.Wrap;
+        if(Notice.Visibility==Visibility.Visible && Status.Text.Length>0)foot.Text=Status.Text;
+        NameScope.SetNameScope(MiniView,new NameScope());
+        MiniView.RegisterName("MiniStatus",foot);
         DockPanel.SetDock(foot,Dock.Bottom);body.Children.Add(foot);
+        var headings=new DockPanel{Margin=new Thickness(10,0,12,6)};
+        foreach(var label in new[]{"Неделя","5 часов"}){
+            var cell=Caption(label,12,Subtle);cell.TextAlignment=TextAlignment.Right;cell.Width=52;
+            DockPanel.SetDock(cell,Dock.Right);headings.Children.Add(cell);
+        }
+        headings.Children.Add(Caption("Профиль",12,Subtle));
+        DockPanel.SetDock(headings,Dock.Top);body.Children.Add(headings);
         var list=new StackPanel();
         foreach(var p in Ordered(store.Data.Profiles,activeId))
         {
@@ -80,13 +91,11 @@ public sealed partial class MainWindow
                 Background=ChromeAvatar(p,store.Data.Profiles.IndexOf(p),options.Private)});
             bool active=p.Identity.Id==activeId;
             var identity=Caption(NameFor(p),14,active?Accent:Foreground,true);BlurIdentity(identity);line.Children.Add(identity);
-            var b=ActionButton("",()=>{
-                if(locked || operation!=null)return;
-                SetMini(false);group=null;Search.Clear();Refresh(p.Identity.Id);SetView(false);
-            });
+            var b=ActionButton("",()=>MiniSelect(p));
+            b.IsEnabled=operation==null;
             b.Content=line;b.Padding=new Thickness(10,8,12,8);b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
             b.Margin=new Thickness(0,0,0,6);b.Background=(Brush)FindResource(active?"Hover":"PanelFill");
-            b.BorderBrush=active?Accent:(Brush)FindResource("Line");b.ToolTip=Diagnosis(p);
+            b.BorderBrush=active?Accent:(Brush)FindResource("Line");b.ToolTip=active?"Активный профиль":p.Share?.Incoming==true?"Открыть профиль":options.ConfirmMini?"Переключить с подтверждением":"Переключить профиль";
             list.Children.Add(b);
         }
         if(list.Children.Count==0)list.Children.Add(Caption("Разверни окно, чтобы добавить профиль.",13,Subtle));

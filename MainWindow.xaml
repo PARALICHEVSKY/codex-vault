@@ -17,6 +17,19 @@
         <SolidColorBrush x:Key="Base" Color="#111111"/>
         <SolidColorBrush x:Key="Muted" Color="#A9A9A9"/>
         <SolidColorBrush x:Key="Line" Color="#28FFFFFF"/>
+        <Style TargetType="ToolTip">
+          <Setter Property="Foreground" Value="#F3F6F5"/>
+          <Setter Property="FontSize" Value="13"/>
+          <Setter Property="MaxWidth" Value="356"/>
+          <Setter Property="HasDropShadow" Value="False"/>
+          <Setter Property="Template">
+            <Setter.Value><ControlTemplate TargetType="ToolTip">
+              <Border CornerRadius="11" Background="#FC1C2224" BorderThickness="1" BorderBrush="#475754" Padding="12,8">
+                <ContentPresenter><ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Foreground" Value="#F3F6F5"/></Style></ContentPresenter.Resources></ContentPresenter>
+              </Border>
+            </ControlTemplate></Setter.Value>
+          </Setter>
+        </Style>
         <Style x:Key="Flyout" TargetType="ContextMenu">
            <Setter Property="Foreground" Value="White"/>
            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
@@ -214,6 +227,20 @@
             <Trigger Property="Tag" Value="On"><Setter Property="BorderBrush" Value="#2477DBC0"/><Setter Property="Background" Value="{DynamicResource Hover}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
           </Style.Triggers>
         </Style>
+        <Style x:Key="SummaryLink" TargetType="Button">
+          <Setter Property="Cursor" Value="Hand"/>
+          <Setter Property="Foreground" Value="#F3F4F5"/>
+          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+            <Grid Background="Transparent">
+              <ContentPresenter/>
+              <Border x:Name="Over" CornerRadius="16" IsHitTestVisible="False"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Over" Property="Background" Value="#0FFFFFFF"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Over" Property="BorderBrush" Value="#88EBD4"/><Setter TargetName="Over" Property="BorderThickness" Value="1"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate></Setter.Value></Setter>
+        </Style>
         <Style x:Key="BoardAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
           <Setter Property="Height" Value="40"/>
           <Setter Property="Padding" Value="16,0"/>
@@ -225,12 +252,12 @@
             <Setter.Value>
               <ControlTemplate TargetType="Button">
                 <Grid>
-                  <Border x:Name="Surface" CornerRadius="10" Background="{TemplateBinding Background}"
+                  <Border x:Name="Surface" CornerRadius="14" Background="{TemplateBinding Background}"
                           BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
-                  <Border x:Name="Highlight" CornerRadius="10" IsHitTestVisible="False"/>
-                  <ContentPresenter x:Name="ActionContent" VerticalAlignment="Center" HorizontalAlignment="Center"
+                  <Border x:Name="Highlight" CornerRadius="14" IsHitTestVisible="False"/>
+                  <ContentPresenter x:Name="ActionContent" VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                     Margin="{TemplateBinding Padding}" SnapsToDevicePixels="True"/>
-                  <Border x:Name="Ring" CornerRadius="13" Margin="-3" BorderThickness="1" IsHitTestVisible="False"/>
+                  <Border x:Name="Ring" CornerRadius="17" Margin="-3" BorderThickness="1" IsHitTestVisible="False"/>
                 </Grid>
                 <ControlTemplate.Triggers>
                   <Trigger Property="IsMouseOver" Value="True">
@@ -341,7 +368,7 @@
               <TextBlock x:Name="BrandSuffix" Text="Vault" Foreground="#BBBBBB" FontSize="22" VerticalAlignment="Center" Margin="5,0,0,0"/>
             </StackPanel>
             <Grid Margin="0,19,0,0">
-              <StackPanel x:Name="NavItems"><Button Style="{StaticResource Nav}" x:Name="OverviewButton" Click="GoOverview" ToolTip="Обзор" AutomationProperties.Name="Обзор"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Обзор" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="ProfileTab" Click="GoProfile" ToolTip="Аккаунты" AutomationProperties.Name="Аккаунты"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Аккаунты" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="ActivityTab" Click="ActivityClick" ToolTip="Активность" AutomationProperties.Name="Активность"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Активность" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="CalendarTab" Click="CalendarClick" ToolTip="Календарь · Ctrl+Shift+K" AutomationProperties.Name="Календарь"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Календарь" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="HealthTab" Click="DiagnosticsClick" ToolTip="Диагностика" AutomationProperties.Name="Диагностика"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D2;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Диагностика" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="SharingTab" Click="SharingClick" ToolTip="Общие доступы" AutomationProperties.Name="Общие"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72D;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Общие" /></StackPanel></Button></StackPanel>
+              <StackPanel x:Name="NavItems"><Button Style="{StaticResource Nav}" x:Name="OverviewButton" Click="GoOverview" ToolTip="Обзор" AutomationProperties.Name="Обзор"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Обзор" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="ProfileTab" Click="GoProfile" ToolTip="Аккаунты" AutomationProperties.Name="Аккаунты"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Аккаунты" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="ActivityTab" Click="ActivityClick" ToolTip="Активность" AutomationProperties.Name="Активность"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Активность" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="CalendarTab" Click="CalendarClick" ToolTip="Календарь · Ctrl+Shift+K" AutomationProperties.Name="Календарь"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Календарь" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="HealthTab" Click="DiagnosticsClick" ToolTip="Диагностика" AutomationProperties.Name="Диагностика"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D2;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Диагностика" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="SharingTab" Click="SharingClick" ToolTip="Поделиться" AutomationProperties.Name="Поделиться"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72D;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Поделиться" /></StackPanel></Button></StackPanel>
               <Border x:Name="NavMarker" Width="3" Height="19" Margin="1,16,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Background="{DynamicResource Mint}" CornerRadius="2" IsHitTestVisible="False">
                 <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
               </Border>
@@ -361,6 +388,11 @@
           <Button x:Name="Commands" DockPanel.Dock="Left" Style="{StaticResource Tool}" Content="&#xE765;" Click="OpenCommands" ToolTip="Команды · Ctrl+K" AutomationProperties.Name="Палитра команд"/>
           <Button x:Name="OpenAction" AutomationProperties.Name="Открыть Codex" DockPanel.Dock="Right" Click="OpenCodex" Style="{StaticResource BoardAction}" Margin="12,0,0,0">
             <StackPanel Orientation="Horizontal"><TextBlock Text="Открыть Codex" VerticalAlignment="Center"/><TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" Margin="12,0,0,0" FontSize="13"/></StackPanel>
+          </Button>
+          <Button DockPanel.Dock="Right" x:Name="Bell" Width="36" Height="40" Click="OpenNotices" Style="{StaticResource Tool}" ToolTip="Уведомления" AutomationProperties.Name="Уведомления">
+            <Grid><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Text="&#xEA8F;"/>
+              <Ellipse x:Name="Unread" HorizontalAlignment="Right" VerticalAlignment="Top" Width="7" Height="7" Fill="{DynamicResource Mint}" Visibility="Collapsed"/>
+            </Grid>
           </Button>
           <StackPanel x:Name="ActionStrip" DockPanel.Dock="Right" Orientation="Horizontal">
             <Button x:Name="FindAction" Style="{StaticResource ToolbarAction}" Click="FocusSearch" ToolTip="Найти профиль · Ctrl+F" AutomationProperties.Name="Найти профиль · Ctrl+F">
@@ -587,13 +619,13 @@
                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="15"/><TextBlock VerticalAlignment="Center" x:Name="RefreshCaption" Text="Обновить"/></StackPanel>
               </Button>
               <Button DockPanel.Dock="Right" x:Name="ShareButton" Click="ShareProfileClick" Style="{StaticResource BoardAction}" Margin="0,0,8,0" ToolTip="Создать приглашение и отправить вход через сервер" AutomationProperties.Name="Поделиться аккаунтом">
-                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72D;" FontSize="15"/><TextBlock VerticalAlignment="Center" Text="Поделиться" Margin="6,0,0,0"/></StackPanel>
+                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72D;" FontSize="15"/><TextBlock VerticalAlignment="Center" x:Name="ShareCaption" Text="Поделиться" Margin="6,0,0,0"/></StackPanel>
               </Button>
               <Button DockPanel.Dock="Right" x:Name="PingButton" Click="PingProfileClick" Style="{StaticResource BoardAction}" Margin="0,0,8,0" ToolTip="Пинг квоты (Warm-up): минимальный запрос запускает окно 5 часов" AutomationProperties.Name="Пинг квоты">
                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="14"/><TextBlock x:Name="PingCaption" VerticalAlignment="Center" Text="Пинг" Margin="6,0,0,0"/></StackPanel>
               </Button>
 
-              <TextBlock Style="{StaticResource Heading}" Text="Остаток лимитов" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Style="{StaticResource Heading}" x:Name="QuotaHeading" Text="Остаток лимитов" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
             <Grid Grid.Row="2" x:Name="LimitCards">
               <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -638,14 +670,14 @@
               </DockPanel>
               <DockPanel Margin="2,17,0,8">
                 <Button DockPanel.Dock="Right" Content="График  ↗" Click="ChartClick" MinHeight="27" Margin="10,0,0,0" Padding="10,2" FontSize="13" Foreground="{DynamicResource Mint}"/>
-                <TextBlock DockPanel.Dock="Right" Text="5 ч  /  7 дн  ·  п. п." Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                <TextBlock DockPanel.Dock="Right" Text="Время в окне и лимиты" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
                 <TextBlock Text="Расход лимитов" FontSize="19" FontWeight="SemiBold"/>
               </DockPanel>
               <local:FrostPane Style="{StaticResource Panel}" Padding="0,10" ToolTip="Сумма наблюдаемых снижений остатка в процентных пунктах. Учитываются замеры с интервалом до 35 минут. Прочерк — нет замеров.">
                 <UniformGrid Columns="3">
-                  <StackPanel Margin="17,0"><TextBlock Text="Сегодня" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="DayUse" FontSize="18" FontWeight="SemiBold"/></StackPanel>
-                  <Border BorderThickness="1,0" BorderBrush="#484848" Padding="17,0"><StackPanel><TextBlock Text="За 7 дней" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="WeekUse" FontSize="18" FontWeight="SemiBold"/></StackPanel></Border>
-                  <StackPanel Margin="17,0"><TextBlock Text="За 30 дней" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="MonthUse" FontSize="18" FontWeight="SemiBold"/></StackPanel>
+                  <StackPanel Margin="17,0"><TextBlock Text="Сегодня" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="DayTime" FontSize="17" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="DayUse" FontSize="12" TextWrapping="Wrap" Foreground="#C0CACE"/></StackPanel>
+                  <Border BorderThickness="1,0" BorderBrush="#484848" Padding="17,0"><StackPanel><TextBlock Text="За 7 дней" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="WeekTime" FontSize="17" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="WeekUse" FontSize="12" TextWrapping="Wrap" Foreground="#C0CACE"/></StackPanel></Border>
+                  <StackPanel Margin="17,0"><TextBlock Text="За 30 дней" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="MonthTime" FontSize="17" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="MonthUse" FontSize="12" TextWrapping="Wrap" Foreground="#C0CACE"/></StackPanel>
                 </UniformGrid>
               </local:FrostPane>
             </StackPanel>
@@ -654,9 +686,8 @@
                 <StackPanel>
                   <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource BoardAction}" Padding="13,0" Click="ActivityClick" Content="К активности  ↗"/>
-                    <TextBlock Text="Расход за 7 дней" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <TextBlock Text="●  5 часов" Foreground="{DynamicResource Mint}" Margin="22,0,14,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="●  Неделя" Foreground="#78B8FF" VerticalAlignment="Center"/>
+                    <Button DockPanel.Dock="Right" x:Name="ProfileUnit" Click="ToggleUnit" Margin="4,0,8,0" Padding="10,4" MinHeight="28" Content="Время"/>
+                    <TextBlock x:Name="ProfileLegend" Text="Расход за 7 дней" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                   </DockPanel>
                   <Grid Height="134" Margin="0,14,0,0">
                     <UniformGrid Rows="4" Margin="0,19,0,22" IsHitTestVisible="False">
@@ -726,6 +757,11 @@
                 <Border Style="{StaticResource Chip}" Padding="8,2" BorderBrush="#353535" Background="#141414" CornerRadius="8"><TextBlock x:Name="VisibleTotal" FontSize="13"/></Border>
               </StackPanel>
             </DockPanel>
+            <DockPanel x:Name="TableTools" Margin="0,0,0,10" LastChildFill="False" Visibility="Collapsed">
+              <Button x:Name="ReviewMissing" Click="UpdateMissing" DockPanel.Dock="Left" Content="Обновить недоступные" Style="{StaticResource BoardAction}" Padding="12,0" MinHeight="32" Height="32"/>
+              <Button x:Name="TableDensity" Click="ToggleCompact" DockPanel.Dock="Right" Style="{StaticResource BoardAction}" Padding="12,0" MinHeight="32" Height="32"/>
+              <Button x:Name="TableGroups" Click="ToggleGroups" DockPanel.Dock="Right" Style="{StaticResource BoardAction}" Padding="12,0" Margin="0,0,6,0" MinHeight="32" Height="32"/>
+            </DockPanel>
             <StackPanel x:Name="AccountGrid"/>
             <DockPanel Margin="2,16,2,23">
               <TextBlock x:Name="OverviewDate" DockPanel.Dock="Right" FontSize="12" Foreground="{StaticResource Muted}"/>
@@ -739,12 +775,12 @@
                 <DockPanel>
                   <Button x:Name="OpenSelected" DockPanel.Dock="Right" Click="GoProfile" MinHeight="27" Padding="10,3" Margin="8,0,0,0" Content="К профилю ↗" ToolTip="Открыть выбранный профиль"/>
                   <Button x:Name="DaysButton" DockPanel.Dock="Right" Click="SwitchDays" MinHeight="27" Padding="10,3" Content="7 дней ▾"/>
+                  <TextBlock x:Name="ChartTime" DockPanel.Dock="Right" FontSize="13" Foreground="{DynamicResource Mint}" Margin="6,0,12,0" VerticalAlignment="Center"/>
                   <TextBlock x:Name="ChartTitle" FontSize="17" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
                 <DockPanel Margin="0,5,0,0">
-                  <TextBlock Text="●  5 часов" Foreground="{DynamicResource Mint}" FontSize="13"/>
-                  <TextBlock Text="●  Неделя" Foreground="#78B8FF" Margin="15,0" FontSize="13"/>
-                  <TextBlock Text="расход в п. п." Foreground="{StaticResource Muted}" FontSize="13"/>
+                  <Button x:Name="OverviewUnit" DockPanel.Dock="Right" Click="ToggleUnit" Padding="10,2" MinHeight="26" Content="Время"/>
+                  <TextBlock x:Name="UnitLegend" VerticalAlignment="Center" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" FontSize="13"/>
                 </DockPanel>
                 <Grid Margin="0,8,0,0" Height="123">
                   <UniformGrid Rows="4" Margin="0,19,0,22" IsHitTestVisible="False">

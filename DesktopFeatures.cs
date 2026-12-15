@@ -136,6 +136,8 @@ public sealed partial class MainWindow
         {
             widgetKey=null;widget=Floating(WidgetWidth);
             widget.Title="Codex Vault · Лимиты";
+            widget.MouseEnter+=(_,_)=>{if(widget!=null){widget.Opacity=1;UpdateWidget();}};
+            widget.MouseLeave+=(_,_)=>UpdateWidget();
             widget.MouseLeftButtonDown+=(_,e)=>{
                 if(e.ClickCount==2) ShowManager();
                 else if(e.LeftButton==System.Windows.Input.MouseButtonState.Pressed) widget?.DragMove();
@@ -146,7 +148,8 @@ public sealed partial class MainWindow
             };
         }
         var p=store.Data.Profiles.Find(p=>p.Identity.Id==activeId);
-        var key=$"{p?.Identity.Id}|{(p==null?"":NameFor(p))}|{p?.Quotas}|{DateTime.Now:yyyyMMddHHmm}|{options.WidgetName}|{options.WidgetReset}|{options.WidgetSize}|{options.Rings}|{(p==null?"":Diagnosis(p))}";
+        widget.Opacity=widget.IsMouseOver?1:Math.Clamp(options.WidgetOpacity,55,100)/100d;
+        var key=$"{widget.IsMouseOver}|{options.WidgetHistory}|{p?.History?.LastOrDefault()}|{p?.Identity.Id}|{(p==null?"":NameFor(p))}|{p?.Quotas}|{DateTime.Now:yyyyMMddHHmm}|{options.WidgetName}|{options.WidgetReset}|{options.WidgetSize}|{options.Rings}|{(p==null?"":Diagnosis(p))}";
         if(widgetKey!=key)
         {
             widgetKey=key;widget.Width=WidgetWidth;
@@ -182,7 +185,7 @@ public sealed partial class MainWindow
                 {
                     int size=options.WidgetSize switch{0=>44,2=>80,_=>60};
                     var ring=new Grid{Width=size,Height=size};
-                    var meter=new Meter{Accent=color};meter.Update(w?.Remaining);ring.Children.Add(meter);
+                    var meter=new Meter{Accent=color,Animate=Motion && widget?.IsVisible!=true};meter.Update(w?.Remaining);ring.Children.Add(meter);
                     var center=Caption(w==null?"—":$"{w.Remaining:0}%",size<50?11:size>70?17:14,color,true);
                     center.HorizontalAlignment=HorizontalAlignment.Center;ring.Children.Add(center);cell.Children.Add(ring);
                     var title=Caption(text,13,Subtle);title.Margin=new Thickness(0,4,0,0);title.HorizontalAlignment=HorizontalAlignment.Center;
@@ -195,8 +198,17 @@ public sealed partial class MainWindow
                 pair.Children.Add(cell);
             }
             content.Children.Add(pair);
-            var next=NextWindow(p,DateTimeOffset.Now);
-            if(options.WidgetReset)content.Children.Add(Caption(Old(p)?"Нет свежих данных":next is {} d?"Сброс "+Metrics.Countdown(d,DateTimeOffset.Now):Diagnosis(p),12,Subtle));
+            if(options.WidgetReset)
+            {
+                var hint=Caption(ResetHint(p,DateTimeOffset.Now),12,Subtle,true);
+                hint.TextWrapping=TextWrapping.Wrap;content.Children.Add(hint);
+                if(widget?.IsMouseOver==true && !Old(p))
+                {
+                    foreach(var (w,period) in new[]{(windows?.Short,"5 часов"),(windows?.Long,"Неделя")})
+                        content.Children.Add(Caption(period+"  ·  "+(w?.Reset?.LocalDateTime.ToString("dd.MM  HH:mm")??"нет времени"),12,Subtle));
+                }
+            }
+            if(options.WidgetHistory)content.Children.Add(WeekStrip(p));
         }
         else content.Children.Add(Caption("Сохрани активный вход",14,Subtle));
         return new Border{Child=content,Padding=new Thickness(15,10,12,12),BorderThickness=new Thickness(1),
@@ -205,7 +217,9 @@ public sealed partial class MainWindow
 
     private void Notify(string title,string text)
     {
-        if(!options.Alerts || preview || locked || shuttingDown || tray==null) return;
+        if(preview || locked || shuttingDown || tray==null)return;
+        RememberNotice(title,text);
+        if(!options.Alerts || (options.Quiet && IsQuiet(DateTime.Now.Hour,options.QuietFrom,options.QuietUntil)))return;
         if(!IsVisible || WindowState==WindowState.Minimized)
         {
             tray.ShowBalloonTip(7000,title,text,System.Windows.Forms.ToolTipIcon.Info);
@@ -224,12 +238,12 @@ public sealed partial class MainWindow
         Fade(win);toastTimeout.Stop();toastTimeout.Start();
     }
 
-    internal static string? ExpiryKey(Profile p, DateOnly today)
+    internal static string? ExpiryKey(Profile p, DateOnly today,int lead=3)
     {
         var date=p.ManualEnd??(p.Identity.SubscriptionUntil is {} until?DateOnly.FromDateTime(until.LocalDateTime):(DateOnly?)null);
         if(date==null)return null;
         int days=date.Value.DayNumber-today.DayNumber;
-        return days is 1 or 3?$"{date:yyyyMMdd}-{days}":null;
+        return days==1 || days==lead?$"{date:yyyyMMdd}-{days}":null;
     }
     internal static void DailyCopy(AccountStore store,string directory,DateOnly date)
     {
@@ -252,17 +266,17 @@ public sealed partial class MainWindow
             {
                 DailyCopy(store,BackupFolder,now); lastBackup=now;
             }
-            if(!options.Alerts)return;
+
             var reminders=new Dictionary<string,string>();
             var lines=new List<string>();
             int i=0;
             foreach(var p in store.Data.Profiles)
             {
                 i++;
-                var key=ExpiryKey(p,now);
+                var key=ExpiryKey(p,now,options.ReminderDays);
                 if(key==null || p.Reminder==key)continue;
                 reminders[p.Identity.Id]=key;
-                lines.Add($"Аккаунт {i:00} · "+(key.EndsWith("-3")?"через 3 дня":"завтра"));
+                lines.Add($"Аккаунт {i:00} · "+(key.EndsWith("-1")?"завтра":key.EndsWith("-7")?"через 7 дней":"через 3 дня"));
             }
             if(lines.Count>0)
             {

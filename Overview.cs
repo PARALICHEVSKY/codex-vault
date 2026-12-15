@@ -112,18 +112,19 @@ public sealed partial class MainWindow
         var now=DateTimeOffset.Now;
         var list=ProfileList.Items.Cast<ProfileRow>().Select(x=>x.Profile).ToList();
         var known=list.Where(p=>!Old(p)).ToList();
-        var zero=known.Count(p=>p.Quotas!.First?.Remaining==0||p.Quotas!.Second?.Remaining==0);
+        var zero=list.Count(p=>Category(p)==3);
+        var ready=list.Count(p=>Category(p)==1);
         OverviewDate.Text="Сводка   /   "+now.ToString("d MMMM, dddd",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
         Counts.Children.Clear();
         var soon=known.Select(p=>NextWindow(p,now)).Min();
-        SummaryCard("Доступно",(known.Count-zero).ToString(),"\uE73E");
-        SummaryCard(ActualWidth<1140?"Нет данных":"Нет свежих данных",(list.Count-known.Count).ToString(),"\uE823");
+        SummaryCard("Доступно",ready.ToString(),"\uE73E");
+        SummaryCard("Недоступно",(list.Count-ready-zero).ToString(),"\uE823");
         SummaryCard(ActualWidth<1140?"Исчерпано":"Лимит исчерпан",zero.ToString(),"\uE9D2");
         SummaryCard("Ближайший сброс",soon?.LocalDateTime.ToString("HH:mm")??"—","\uE787",soon?.LocalDateTime.ToString("dd.MM.yyyy HH:mm"));
         NextReset.Text=known.Count==0?"Пока нет свежих замеров":
             $"Последний замер в {known.Max(x=>x.Quotas!.Checked).LocalDateTime:HH:mm}   ·   Всего профилей — {list.Count}";
         ShowSuggestion(list);
-        BuildTable(list,Suggested(list));
+        BuildTable(boardFilter==0?list:list.Where(p=>Category(p)==boardFilter).ToList(),Suggested(list));
         OpenSelected.IsEnabled=Selected!=null;
         RenderGraph(Selected);
         RenderSchedule(known,now);
@@ -146,8 +147,8 @@ public sealed partial class MainWindow
                 0=>"Сегодня",1=>"Завтра",_=>local.ToString("d MMM",Russian).TrimEnd('.')
             };
             var names=slot.DistinctBy(x=>x.Profile.Identity.Id).Select(x=>NameFor(x.Profile)).ToList();
-            var line=new Grid{Height=57,Background=Brushes.Transparent,ToolTip=string.Join("\n",names)};
-            foreach(var width in new[]{1.14,1.05,1,1.12})
+            var line=new Grid{Height=57,Background=Brushes.Transparent,ToolTip=options.Private?null:string.Join("\n",names)};
+            foreach(var width in new[]{.88,.97,1.45,1.12})
                 line.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(width,GridUnitType.Star)});
             void Cell(UIElement item,int col){Grid.SetColumn(item,col);line.Children.Add(item);}
             var stamp=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
@@ -158,12 +159,13 @@ public sealed partial class MainWindow
             Cell(Caption("●   "+first.Window.Name,14,tone,true),1);
             int count=names.Count;
             string word=count%100 is 11 or 12 or 13 or 14?"профилей":(count%10) switch {1=>"профиль",2 or 3 or 4=>"профиля",_=>"профилей"};
-            Cell(Caption($"{count} {word}",14,Subtle),2);
+            var who=Caption(count==1?names[0]:$"{count} {word}",13,Subtle,true);
+            if(count==1)BlurIdentity(who);
+            Cell(who,2);
             var countdown=Caption(Metrics.Countdown(first.Time,now),13,null,true);
             countdown.HorizontalAlignment=HorizontalAlignment.Right;
             Cell(countdown,3);
-            ResetSchedule.Children.Add(new Border{Child=line,BorderBrush=(Brush)FindResource("Line"),
-                BorderThickness=new Thickness(0,ResetSchedule.Children.Count==0?0:1,0,0)});
+            ResetSchedule.Children.Add(ResetRow(line,names,slot.Key));
         }
         if(ResetSchedule.Children.Count==0)
         {
@@ -173,26 +175,52 @@ public sealed partial class MainWindow
         }
     }
 
+    private static string ActiveTime(Profile? p,int period,DateOnly today)=>
+        TimeText(p?.History?.Where(d=>d.Day>today.AddDays(-period) && d.Day<=today).Sum(d=>d.Seconds)??0);
+    private bool showTime;
+    private void ToggleUnit(object sender,RoutedEventArgs e)
+    {
+        showTime=!showTime;
+        graphKey=profileGraphKey=null;
+        RenderGraph(Selected);RenderProfileGraph(Selected);
+    }
+    private void UnitLabel(Button button,TextBlock legend,bool profile)
+    {
+        button.Content=showTime?"Лимиты":"Время";
+        button.ToolTip=showTime?"Показать расход в процентных пунктах":"Показать время в активном окне";
+        legend.Inlines.Clear();
+        if(profile)legend.Inlines.Add("7 дней    ");
+        if(showTime)legend.Inlines.Add("Время в активном окне");
+        else
+        {
+            legend.Inlines.Add(new System.Windows.Documents.Run("●  5 часов    "){Foreground=Accent});
+            legend.Inlines.Add(new System.Windows.Documents.Run("●  Неделя    "){Foreground=Purple});
+            legend.Inlines.Add("п. п.");
+        }
+    }
     private string? graphKey;
     private void RenderGraph(Profile? p)
     {
         ChartTitle.Text=p==null?"Расход лимитов":"Расход  ·  "+NameFor(p);
+        ChartTime.Text="В окне  "+ActiveTime(p,duration,DateOnly.FromDateTime(DateTime.Today));
         ChartTitle.ToolTip=ChartTitle.Text;
         BlurIdentity(ChartTitle,p!=null);
         DaysButton.Content=duration+" дней ▾";
         var today=DateOnly.FromDateTime(DateTime.Today);
-        var key=$"{today.DayNumber}|{p?.Identity.Id}|{duration}|{options.Theme}|{profileStyle.accent??options.AccentHex}|"+string.Join(",",p?.History?.Where(x=>x.Day>today.AddDays(-duration)).Select(x=>$"{x.Day.DayNumber}:{x.Short}:{x.Week}")??[]);
+        var key=$"{today.DayNumber}|{p?.Identity.Id}|{duration}|{options.Theme}|{profileStyle.accent??options.AccentHex}|"+string.Join(",",p?.History?.Where(x=>x.Day>today.AddDays(-duration)).Select(x=>$"{x.Day.DayNumber}:{x.Short}:{x.Week}:{x.Seconds}")??[]);
         if(graphKey==key)return;
         graphKey=key;
+        UnitLabel(OverviewUnit,UnitLegend,false);
         DrawHistory(p,ChartArea,ChartEmpty,duration,today);
     }
     private string? profileGraphKey;
     private void RenderProfileGraph(Profile? p)
     {
         var today=DateOnly.FromDateTime(DateTime.Today);
-        var key=$"{today.DayNumber}|{p?.Identity.Id}|{Accent}|"+string.Join(",",p?.History?.Where(x=>x.Day>today.AddDays(-7)).Select(x=>$"{x.Day.DayNumber}:{x.Short}:{x.Week}")??[]);
+        var key=$"{today.DayNumber}|{p?.Identity.Id}|{Accent}|"+string.Join(",",p?.History?.Where(x=>x.Day>today.AddDays(-7)).Select(x=>$"{x.Day.DayNumber}:{x.Short}:{x.Week}:{x.Seconds}")??[]);
         if(key==profileGraphKey)return;
         profileGraphKey=key;
+        UnitLabel(ProfileUnit,ProfileLegend,true);
         DrawHistory(p,ProfileGraph,ProfileGraphEmpty,7,today);
     }
     private void DrawHistory(Profile? p,Panel area,TextBlock empty,int duration,DateOnly today)
@@ -200,24 +228,25 @@ public sealed partial class MainWindow
         area.Children.Clear();
         var data=Enumerable.Range(1-duration,duration).Select(i=>today.AddDays(i))
             .Select(day=>p?.History?.Find(x=>x.Day==day)??new UsageDay(day,null,null)).ToArray();
-        empty.Visibility=data.All(x=>x.Short==null && x.Week==null)?Visibility.Visible:Visibility.Collapsed;
-        double scale=Math.Max(1,data.Max(x=>Math.Max(x.Short??0,x.Week??0)));
+        empty.Text=showTime?"За этот период нет замеров времени":"График появится после двух замеров";
+        empty.Visibility=data.All(x=>showTime?x.Seconds<=0:x.Short==null && x.Week==null)?Visibility.Visible:Visibility.Collapsed;
+        double scale=Math.Max(1,data.Max(x=>showTime?x.Seconds:Math.Max(x.Short??0,x.Week??0)));
         string Value(double? v)=>v.HasValue?$"{v:0.#}":"—";
         for(int i=0;i<data.Length;i++)
         {
             var day=data[i];
-            var col=new DockPanel{Background=Brushes.Transparent,ToolTip=$"{day.Day:dd.MM}   ·   5 ч   {Value(day.Short)}   /   неделя   {Value(day.Week)} п. п."};
+            var col=new DockPanel{Background=Brushes.Transparent,ToolTip=DayHint(day)};
             var date=Caption(duration==7?day.Day.ToString("dd.MM"):i%5==0||i==29?day.Day.ToString("dd"):"",11,Subtle);
             date.HorizontalAlignment=HorizontalAlignment.Center;date.Height=20;
             DockPanel.SetDock(date,Dock.Bottom);col.Children.Add(date);
             if(duration==7)
             {
-                var numbers=Caption(Value(day.Short)+" / "+Value(day.Week),11,Subtle);
+                var numbers=Caption(showTime?TimeText(day.Seconds):day.Short==null && day.Week==null?"—":Value(day.Short)+" / "+Value(day.Week),11,Subtle);
                 numbers.HorizontalAlignment=HorizontalAlignment.Center;
                 DockPanel.SetDock(numbers,Dock.Top);col.Children.Add(numbers);
             }
             var bars=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom};
-            foreach(var (val,tone) in new[]{(day.Short,Accent),(day.Week,Purple)})
+            foreach(var (val,tone) in showTime ? new[]{((double?)day.Seconds,Accent)} : new[]{(day.Short,Accent),(day.Week,Purple)})
             {
                 bars.Children.Add(new Border {Background=val.HasValue?new LinearGradientBrush(((SolidColorBrush)tone).Color,Color.FromArgb(95,((SolidColorBrush)tone).Color.R,((SolidColorBrush)tone).Color.G,((SolidColorBrush)tone).Color.B),90):(Brush)FindResource("Line"),
                     CornerRadius=new CornerRadius(duration==7?3:1),Height=val.HasValue?Math.Max(2,80*val.Value/scale):1,VerticalAlignment=VerticalAlignment.Bottom,

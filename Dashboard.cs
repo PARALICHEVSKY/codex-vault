@@ -7,6 +7,17 @@ namespace CodexAccounts;
 internal enum SortMode { Active, Short, Week, Plan, Reset, Name, Manual, Smart }
 internal sealed class Options
 {
+    public bool GroupRows {get;set;} = true;
+    public bool ConfirmMini {get;set;} = true;
+    public int WidgetOpacity {get;set;} = 96;
+    public bool WidgetHistory {get;set;} = true;
+    public int AlertThreshold {get;set;} = 10;
+    public bool Quiet {get;set;}
+    public int QuietFrom {get;set;} = 23;
+    public int QuietUntil {get;set;} = 8;
+    public int ReminderDays {get;set;} = 3;
+    public List<VaultNotice> Notices {get;set;} = [];
+    public List<string> ContactLabels {get;set;} = [];
     public bool Frost {get;set;}=true;
     public bool Ribbon {get;set;}=true;
     public bool Drift {get;set;}
@@ -138,10 +149,10 @@ internal static class Metrics
         }).ThenBy(p=>p.Label,StringComparer.CurrentCultureIgnoreCase);
     }
 
-    internal static string? Alert(QuotaWindow? before, QuotaWindow? after, DateTimeOffset at)
+    internal static string? Alert(QuotaWindow? before, QuotaWindow? after, DateTimeOffset at, int threshold=10)
     {
         if(before==null || after==null || before.Minutes!=after.Minutes) return null;
-        if(before.Remaining>=10 && after.Remaining<10) return $"{after.Name} · осталось {after.Remaining:0.#}%";
+        if(before.Remaining>=threshold && after.Remaining<threshold) return $"{after.Name} · осталось {after.Remaining:0.#}%";
         if(after.Remaining>before.Remaining && (before.Remaining==0 ||
             before.Reset is {} due && due<=at.AddMinutes(1) && (after.Reset==null || after.Reset>due.AddMinutes(2))))
             return $"{after.Name} · лимит восстановлен до {after.Remaining:0.#}%";
