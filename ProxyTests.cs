@@ -12,6 +12,8 @@ internal static class ProxyTests
     internal static void Verify()
     {
         Need(OpenAiProxy.Normalize("") == "" && OpenAiProxy.Normalize("   ") == "", "empty proxy means direct");
+        Need(new Options().OpenAiProxy == "socks5://127.0.0.1:10808" && OpenAiProxy.DefaultProxy == "socks5://127.0.0.1:10808", "default proxy is Happ socks5 10808");
+        Need(OpenAiProxy.Normalize(new Options().OpenAiProxy) == "socks5://127.0.0.1:10808", "default proxy normalizes cleanly");
         Need(OpenAiProxy.Normalize("127.0.0.1:10808") == "socks5://127.0.0.1:10808", "bare host:port becomes socks5");
         Need(OpenAiProxy.Normalize("socks5://127.0.0.1:10808/") == "socks5://127.0.0.1:10808", "socks5 proxy normalized");
         Need(OpenAiProxy.Normalize("http://127.0.0.1:7890") == "http://127.0.0.1:7890", "http proxy");

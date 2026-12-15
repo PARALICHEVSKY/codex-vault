@@ -5,12 +5,13 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.10.4** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
+**2.10.5** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
 
 Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
 
-## What's new in 2.10.4
+## What's new in 2.10.5
 
+- **2.10.5:** `socks5://127.0.0.1:10808` (Happ) is now the default proxy for new installs and settings without `OpenAiProxy`; the settings status immediately shows the saved proxy. Clear the field to go direct/system proxy.
 - **Link sign-in and OpenAI/Codex proxy (2.10.2–2.10.4).** **Добавить аккаунт → Войти через ChatGPT** creates a sign-in link that can be copied or opened in the browser. If the VPN only works in the browser, set a local SOCKS/HTTP proxy of the VPN client in **Настройки → Лимиты → Прокси для OpenAI и Codex** (for example Happ: `socks5://127.0.0.1:10808`). The **Проверить** button shows the external IP and region seen by ChatGPT; the proxy is used for quotas, pings and Codex CLI sign-in.
 - **2.10.4:** fixed “Не удалось завершить вход” after the successful “Signed in to Codex” page — Codex left read-only `.tmp/plugins/.git` files in the temporary sign-in folder, so cleanup aborted an already completed login.
 - **Direct quota checks via the ChatGPT API.** Vault fetches remaining quotas and refreshes expired logins itself, following Codex Switcher 0.2.25 (MIT). Codex CLI is no longer launched for every check; it is still used to sign in and switch accounts. On `403` Vault keeps the refresh token and retries later.

@@ -7,6 +7,8 @@ namespace CodexAccounts;
 // Codex CLI login subprocess). When empty, direct/system proxy behavior is unchanged.
 internal static class OpenAiProxy
 {
+    internal const string DefaultProxy = "socks5://127.0.0.1:10808";
+
     internal static string Normalize(string? value)
     {
         var text = (value ?? "").Trim();
