@@ -6,6 +6,9 @@ namespace CodexAccounts;
 
 internal sealed class CodexClient(string scratch)
 {
+    // Optional proxy for OpenAI requests made by Codex CLI (browser login/token exchange).
+    internal static string Proxy { get; set; } = "";
+
     internal static string Home => Path.GetFullPath(
         Environment.GetEnvironmentVariable("CODEX_HOME") is { Length: > 0 } custom
             ? custom : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex"));
@@ -53,27 +56,35 @@ internal sealed class CodexClient(string scratch)
                      "OPENAI_ACCESS_TOKEN", "OPENAI_IDENTITY_TOKEN_FILE", "OPENAI_BASE_URL",
                      "CODEX_CI", "CODEX_INTERNAL_ORIGINATOR_OVERRIDE" })
             info.Environment.Remove(name);
+        var childProxy = OpenAiProxy.ChildValue(Proxy);
+        if (childProxy.Length > 0)
+        {
+            foreach (var name in new[] { "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy" })
+                info.Environment[name] = childProxy;
+            info.Environment["NO_PROXY"] = "127.0.0.1,localhost,::1";
+            info.Environment["no_proxy"] = "127.0.0.1,localhost,::1";
+        }
         return Process.Start(info) ?? throw new InvalidOperationException("Не удалось запустить Codex CLI.");
     }
 
-    internal async Task<byte[]> Login(CancellationToken token)
+    internal async Task<byte[]> Login(Action<Uri> ready, CancellationToken token)
     {
         using var sandbox = new Sandbox(scratch);
-        using var process = Start(sandbox.Path, "login");
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
+        using var process = Start(sandbox.Path, "app-server", stdin: true);
+        var errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null);
         try
         {
-            await process.WaitForExitAsync(token);
-            _ = await output;
-            _ = await error;
-            if (process.ExitCode != 0 || !File.Exists(sandbox.AuthPath))
-                throw new InvalidOperationException("Вход не завершился. Проверь сообщение на странице OpenAI и попробуй снова.");
+            await Initialize(process, token);
+            await Send(process, BrowserSignIn.Start);
+            await BrowserSignIn.WaitAsync(process.StandardOutput, ready, token);
+            token.ThrowIfCancellationRequested();
+            if (!File.Exists(sandbox.AuthPath))
+                throw new InvalidOperationException("Codex не сохранил результат входа. Создай новую ссылку.");
             var auth = await File.ReadAllBytesAsync(sandbox.AuthPath, token);
             _ = Identity.Read(auth);
             return auth;
         }
-        finally { Stop(process); }
+        finally { Stop(process); await errors; }
     }
 
     // The active account is already signed in to the local Codex installation.
@@ -91,7 +102,7 @@ internal sealed class CodexClient(string scratch)
 
     private static async Task Initialize(Process process,CancellationToken token)
     {
-        await Send(process, """{"id":1,"method":"initialize","params":{"clientInfo":{"name":"codex_accounts","title":"Codex Vault","version":"2.10.1"},"capabilities":{"experimentalApi":true}}}""");
+        await Send(process, """{"id":1,"method":"initialize","params":{"clientInfo":{"name":"codex_accounts","title":"Codex Vault","version":"2.10.4"},"capabilities":{"experimentalApi":true}}}""");
         await Receive(process,1,token);
         await Send(process, """{"method":"initialized"}""");
     }
@@ -283,8 +294,50 @@ internal sealed class CodexClient(string scratch)
             var info = new DirectoryInfo(Path);
             if (!info.Exists || info.Parent?.FullName != root || !Guid.TryParseExact(info.Name, "N", out _) ||
                 (info.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("Не удалось безопасно очистить временный вход.");
-            Directory.Delete(Path, recursive: true);
+            try
+            {
+                DeleteTemporaryTree(Path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Codex app-server may leave read-only git pack files under .tmp/plugins.
+                // Never let cleanup turn a completed sign-in into an error: erase the
+                // credentials/config at least, the leftover plugin cache is harmless.
+                foreach (var name in new[] { "auth.json", "config.toml" })
+                {
+                    try
+                    {
+                        var file = System.IO.Path.Combine(Path, name);
+                        if (!File.Exists(file)) continue;
+                        File.SetAttributes(file, FileAttributes.Normal);
+                        File.Delete(file);
+                    }
+                    catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { }
+                }
+            }
         }
+    }
+
+    // Windows refuses to delete read-only files (git pack objects under .tmp/plugins),
+    // which used to abort Login after the browser had already completed sign-in.
+    internal static void DeleteTemporaryTree(string path)
+    {
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+            IgnoreInaccessible = true
+        };
+        foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos("*", options).ToArray())
+        {
+            try
+            {
+                if ((entry.Attributes & FileAttributes.ReadOnly) != 0)
+                    entry.Attributes &= ~FileAttributes.ReadOnly;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        Directory.Delete(path, recursive: true);
     }
 }
 

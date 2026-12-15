@@ -200,6 +200,39 @@ public sealed partial class MainWindow
         stack.Children.Add(timedRow);
         Description("Местное время через запятую: 08:00, 13:00, 18:00. В указанную минуту Vault пингует все аккаунты, где не исчерпан недельный лимит. Пропущенные из-за сна минуты не догоняются.");
         Description("Vault запрашивает лимиты напрямую через API ChatGPT, как Codex Switcher. При отказе 403 повтор через 30 минут для этого профиля. При 429 проверки приостанавливаются на 5 минут. Истёкший токен обновляется автоматически, если Codex и Switcher не используют этот вход одновременно.");
+        stack=GroupPanel(checks,"Прокси для OpenAI и Codex");
+        var proxyRow=new DockPanel{Margin=new Thickness(0,4,0,6)};
+        TextBox proxyBox=null!;
+        var proxyStatus=Caption("Прокси не задан: запросы идут напрямую или через системный прокси.",13,Subtle);
+        proxyStatus.TextWrapping=TextWrapping.Wrap; proxyStatus.Margin=new Thickness(0,2,0,2);
+        Button? checkProxy=null;
+        checkProxy=ActionButton("Проверить", async ()=>{
+            if(preview||checkProxy==null)return;
+            checkProxy.IsEnabled=false; proxyStatus.Text="Проверяю подключение к ChatGPT…";
+            try { var result=await OpenAiProxy.ProbeAsync(proxyBox.Text,CancellationToken.None); proxyStatus.Text="Соединение установлено: "+result; }
+            catch(Exception ex) when(ex is not OutOfMemoryException){ proxyStatus.Text=ex.Message; }
+            finally { if(checkProxy!=null)checkProxy.IsEnabled=true; }
+        },false);
+        checkProxy.Margin=new Thickness(0,0,8,0);
+        var saveProxy=ActionButton("Сохранить", ()=>{
+            try
+            {
+                var normalized=OpenAiProxy.Normalize(proxyBox.Text);
+                options.OpenAiProxy=normalized; proxyBox.Text=normalized; ApplyOpenAiProxy(); SaveOptions();
+                proxyStatus.Text=normalized.Length==0 ? "Прокси очищен: запросы идут напрямую или через системный прокси." : "Прокси сохранён: "+normalized;
+                Say(normalized.Length==0 ? "Прокси очищен." : "Прокси сохранён.");
+            }
+            catch(InvalidOperationException ex) { proxyStatus.Text=ex.Message; Say(ex.Message,true); }
+        },true);
+        var proxyButtons=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        proxyButtons.Children.Add(checkProxy); proxyButtons.Children.Add(saveProxy);
+        DockPanel.SetDock(proxyButtons,Dock.Right); proxyRow.Children.Add(proxyButtons);
+        proxyBox=new TextBox{Text=options.OpenAiProxy,Height=34,Margin=new Thickness(0,0,10,0),VerticalContentAlignment=VerticalAlignment.Center,ToolTip="Например: socks5://127.0.0.1:10808 или http://127.0.0.1:7890"};
+        System.Windows.Automation.AutomationProperties.SetName(proxyBox,"Прокси для OpenAI и Codex");
+        proxyRow.Children.Add(proxyBox);
+        stack.Children.Add(proxyRow);
+        stack.Children.Add(proxyStatus);
+        Description("Прокси используется для лимитов, пингов и входа через Codex CLI. Если VPN работает только в браузере, укажи локальный SOCKS/HTTP-прокси VPN-клиента (например, для Happ: socks5://127.0.0.1:10808). «Проверить» показывает внешний IP и регион, которые видит ChatGPT. Пустое поле — напрямую или системный прокси.");
         var protection=dialog.AddPage("Защита и копии","\uE72E");
         stack=GroupPanel(protection,"Блокировка");
         var hello=new Button{Style=(Style)FindResource("BoardAction"),Margin=new Thickness(0,0,0,6),Content=options.Hello?"Отключить Windows Hello":"Включить Windows Hello",MinHeight=32,Padding=new Thickness(8,4,8,4)};

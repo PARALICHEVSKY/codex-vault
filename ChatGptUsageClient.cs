@@ -23,26 +23,18 @@ internal sealed class ChatGptUsageClient
     private const int MaxResponseBytes = 1024 * 1024;
     private const int ExpirySkewSeconds = 60;
 
-    private static readonly HttpClient SharedHttp = CreateHttpClient();
+    private static readonly HttpClient SharedHttp = OpenAiProxy.CreateHttpClient("");
     private readonly HttpClient http;
     private readonly Func<DateTimeOffset> now;
 
-    internal ChatGptUsageClient(HttpMessageHandler? handler = null, Func<DateTimeOffset>? clock = null)
+    internal ChatGptUsageClient(HttpMessageHandler? handler = null, Func<DateTimeOffset>? clock = null, string? proxy = null)
     {
-        http = handler == null
-            ? SharedHttp
-            : new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
+        http = handler != null
+            ? new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan }
+            : string.IsNullOrWhiteSpace(proxy)
+                ? SharedHttp
+                : OpenAiProxy.CreateHttpClient(proxy);
         now = clock ?? (() => DateTimeOffset.UtcNow);
-    }
-
-    private static HttpClient CreateHttpClient()
-    {
-        var handler = new SocketsHttpHandler
-        {
-            AutomaticDecompression = DecompressionMethods.All,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5)
-        };
-        return new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
     }
 
     // Same contract as CodexClient.ReadQuotas: saveUpdatedAuth is the permission to renew

@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
         this.preview = preview;
         options=preview ? new Options {Overview=false} : Options.Read();
         if (!Enum.IsDefined(options.Sort)) options.Sort=SortMode.Active;
+        ApplyOpenAiProxy();
         InitializeComponent();
         SetupInteraction();
         schedule.SetMinutes(options.Minutes);
@@ -329,35 +330,44 @@ public sealed partial class MainWindow : Window
 
     private void CancelClick(object sender, RoutedEventArgs e) => operation?.Cancel();
 
-    private async void AddLogin(object sender, RoutedEventArgs e) => await BrowserLogin(null);
+    private async void AddLogin(object sender, RoutedEventArgs e) => await BrowserLogin(false);
 
     private async void AddByEmail(object sender, RoutedEventArgs e)
     {
-        if (operation is not null || preview) return;
-        if(options.Private) {Say("Чтобы ввести адрес, сначала отключи приватный режим.");return;}
-        var dialog = new SignInWindow(this, store.ActiveIdentity()?.Email);
-        if (dialog.ShowDialog() == true && dialog.Request is { } request)
-            await BrowserLogin(request);
+        if (options.Private) { Say("Чтобы ввести адрес, сначала отключи приватный режим."); return; }
+        await BrowserLogin(true);
     }
 
-    private async Task BrowserLogin(SignInRequest? request) =>
-        await Run("Заверши вход через OpenAI в браузере.", async token =>
+    private Task BrowserLogin(bool byEmail) =>
+        Run("Добавление аккаунта ChatGPT…", async token =>
         {
-            var auth = await client.Login(token);
-            var identity = Identity.Read(auth);
-            if (request is not null && !request.Matches(identity))
-                throw new InvalidOperationException("В браузере выбран другой аккаунт. Выбери нужный email и повтори вход.");
-            if (store.ActiveIdentity()?.Id == identity.Id)
-                Say("Этот аккаунт уже используется. Для него нажми «Сохранить текущий вход».");
-            else
+            MoreActions.IsChecked = false;
+            var dialog = new SignInWindow(this, byEmail, byEmail ? store.ActiveIdentity()?.Email : null, token)
             {
-                store.Save(auth, request?.Label);
-                schedule.Reset(identity.Id);group=null;
-                Search.Clear();
-                selectedId = identity.Id;
-                Say("Вход подтверждён. Профиль сохранён.");
-            }
-        }, TimeSpan.FromMinutes(8));
+                Attempt = async (request, ready, ct) =>
+                {
+                    var auth = await client.Login(ready, ct);
+                    ct.ThrowIfCancellationRequested();
+                    var identity = Identity.Read(auth);
+                    if (byEmail && !request.Matches(identity))
+                        throw new InvalidOperationException("В браузере выбран другой аккаунт. Выбери нужный email и повтори вход.");
+                    if (store.ActiveIdentity()?.Id == identity.Id)
+                        Say("Этот аккаунт уже используется. Для него нажми «Сохранить текущий вход».");
+                    else
+                    {
+                        store.Save(auth);
+                        schedule.Reset(identity.Id);
+                        group = null;
+                        Search.Clear();
+                        selectedId = identity.Id;
+                        Say("Вход подтверждён. Профиль сохранён.");
+                    }
+                }
+            };
+            bool added = dialog.ShowDialog() == true;
+            await dialog.Pending;
+            if (!added) Say("Добавление отменено.");
+        });
 
     private async void SaveActive(object sender, RoutedEventArgs e) => await Run("Сохраняю вход…", _ =>
     {

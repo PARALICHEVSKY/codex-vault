@@ -80,10 +80,14 @@ public sealed partial class App : Application
             byte[] second = Example("demo-second", "studio@example.test", "plus");
             Need(SignInRequest.IsEmail("studio@example.test") &&
                 !SignInRequest.IsEmail("studio@example.test:password:code"), "expected email input");
-            var request = new SignInRequest("STUDIO@example.test", "Студия");
+            var request = new SignInRequest("STUDIO@example.test");
             Need(request.Matches(Identity.Read(second)) && !request.Matches(Identity.Read(primary)), "browser account check");
             AtomicFile.Write(store.AuthPath, primary);
+            store.Save(primary);
+            Need(store.Data.Profiles.Single().Label == "main", "automatic profile name");
             store.Save(primary, labelOne);
+            store.Save(primary);
+            Need(store.Data.Profiles.Single().Label == labelOne, "preserve custom profile name on sign-in");
             using var json = JsonDocument.Parse("""
                 {"rateLimits":{"primary":{"usedPercent":29,"windowDurationMins":300,"resetsAt":1797282000},
                 "secondary":{"usedPercent":15,"windowDurationMins":10080,"resetsAt":1797558000}}}
@@ -96,12 +100,12 @@ public sealed partial class App : Application
             File.WriteAllText(dummy.Exe,"test file");
             try {using var invalid=dummy.Verified();throw new Exception("changed release accepted");}
             catch(InvalidDataException){}
-            if(new DirectoryInfo(AppContext.BaseDirectory) is {Name:"2.10.1",Parent:{} parent} && File.Exists(Path.Combine(parent.FullName,"2.10.0","CodexAccounts.exe")))
+            if(new DirectoryInfo(AppContext.BaseDirectory) is {Name:"2.10.4",Parent:{} parent} && File.Exists(Path.Combine(parent.FullName,"2.10.3","CodexAccounts.exe")))
             {
                 var releases=LocalRelease.Find(parent.FullName).ToList();
                 using var current=releases.Single(x=>x.Number==LocalRelease.Current).Verified();
-                using var prior=releases.Single(x=>x.Number==new Version(2,10,0)).Verified();
-                File.WriteAllText(Path.Combine(output,"releases.txt"),"PASS 2.10.0 / 2.10.1 file versions, paths and SHA-256");
+                using var prior=releases.Single(x=>x.Number==new Version(2,10,3)).Verified();
+                File.WriteAllText(Path.Combine(output,"releases.txt"),"PASS 2.10.3 / 2.10.4 file versions, paths and SHA-256");
             }
             using var eventJson=JsonDocument.Parse("""{"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":18,"windowDurationMins":300}}}}""");
             Need(CodexClient.TryLimitEvent(eventJson.RootElement,out var eventBody) && CodexClient.ParseLimits(eventBody).First?.Remaining==82,"official limit event");
@@ -129,6 +133,7 @@ public sealed partial class App : Application
             ChatGptUsageClientTests.Verify();
             SharingAndPingTests.Verify(output);
             UpdateTests.Verify(output);
+            ProxyTests.Verify();
             Verify22Storage(output);
             var migrationVault = new Vault(Path.Combine(output,"migration-vault"));
             var migration = new AccountStore(home, migrationVault, () => true);
@@ -214,15 +219,7 @@ public sealed partial class App : Application
             confirm.UpdateLayout();
             SavePreview((FrameworkElement)confirm.Content, Path.Combine(output, "import.png"));
             confirm.Close();
-            var signIn = new SignInWindow((MainWindow)MainWindow, activeEmail.Text);
-            signIn.WindowStartupLocation = WindowStartupLocation.Manual;
-            signIn.Left = -16000;
-            signIn.Top = -16000;
-            signIn.ShowInTaskbar = false;
-            signIn.Show();
-            signIn.UpdateLayout();
-            SavePreview((FrameworkElement)signIn.Content, Path.Combine(output, "signin.png"));
-            signIn.Close();
+            VerifyBrowserSignIn(output, activeEmail.Text);
             Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             MainWindow.UpdateLayout();
             SavePreview((FrameworkElement)MainWindow.Content, Path.Combine(output, "preview.png"));
@@ -266,7 +263,7 @@ public sealed partial class App : Application
             Need(list.Items.Count == 0, "empty search");
             search.Clear();
             Need(list.Items.Count == 18, "restore list");
-            File.WriteAllText(Path.Combine(output, "result.txt"), "PASS: direct ChatGPT API quota endpoint, Chrome user agent and browser headers, account header, OAuth token refresh, single-use refresh rotation before retry, rotated token persistence, expired ID token handling, 401 refresh retry, 403 HTML without refresh, 429 pause, 5xx and malformed response mapping, weekly-only and reversed windows, quota warm-up payload and headers, warm-up 401 retry, 403 without refresh and 429 pause, auto-ping after reset policy, weekly exhausted skip, timed ping schedule parsing, incoming shared profiles excluded from backups and restore, shared-only vault backup skip without crash, reload incoming shared profile, share flags survive token rotation, ping settings survive save, server URL validation, sharing page render and error state, update manifest parsing, version comparison, HTTPS validation, SHA-256 download verification, wrong hash and size cleanup, update HTTP errors, skip-version setting, update prompt render, reduced motion, press feedback, glass and solid materials, command search, profile drawer, collapsed menu and undo, context menu and privacy, Orbit icon sizes, global and per-profile wallpapers survive privacy, zero brightness recovery, failed image preservation, appearance panels, private blur, busy account list, labelled toolbar, Chrome and custom palettes, quota colors, five profile layouts from 930x610 to 2560x1440, other tabs at minimum and maximum tested sizes, overview action sizes, filtered sort labels, narrow and wide layouts, smart recommendations and sorting, profile accent and background, privacy, direct API polling, 403 HTML redaction, one-minute intervals, desktop close/switch/reopen, CLI guard, cancel, timeout, relaunch failure, resumed chat and active account validation, account-scoped local Codex usage, updated files, partial records, stale, ambiguous, wrong bucket, rejected owner, CLI priority, 12-month heatmap, active time and idle gaps, mini-mode and lock, three widget sizes, wallpaper and privacy, event redaction, integrity checks, quota import validation, calendar navigation, leap year, date selection, avatar privacy, widget render, API statuses, empty quota rejection, changed EXE rejection, overview, grouped reset times, private schedule, expiry, groups, notes, manual order, encrypted daily backups, switching history, interval, graph, theme, privacy and lock overlay, compact layout, analytics, timers, pins, sort modes, dates, privacy, notifications logic, DPAPI backup restore and tamper rejection, tray text, 8 simulated profiles, network pause and recovery, schedule, retry, stale badge, weekly-only, cache, search, CSWF merge, duplicate and corruption checks, active login preservation, email matching, DPAPI, switch, rollback, rotated login preservation, quota parsing, external-login sync and WPF render");
+            File.WriteAllText(Path.Combine(output, "result.txt"), "PASS: automatic profile name, preserved custom name, browser link generation, trusted origins, matching completion, region rejection redaction, retry, cancel, email check, direct ChatGPT API quota endpoint, Chrome user agent and browser headers, account header, OAuth token refresh, single-use refresh rotation before retry, rotated token persistence, expired ID token handling, 401 refresh retry, 403 HTML without refresh, 429 pause, 5xx and malformed response mapping, weekly-only and reversed windows, quota warm-up payload and headers, warm-up 401 retry, 403 without refresh and 429 pause, auto-ping after reset policy, weekly exhausted skip, timed ping schedule parsing, incoming shared profiles excluded from backups and restore, shared-only vault backup skip without crash, reload incoming shared profile, share flags survive token rotation, ping settings survive save, server URL validation, sharing page render and error state, update manifest parsing, version comparison, HTTPS validation, SHA-256 download verification, wrong hash and size cleanup, update HTTP errors, skip-version setting, update prompt render, OpenAI proxy normalization and Codex child socks5h environment, read-only nested sandbox cleanup, reduced motion, press feedback, glass and solid materials, command search, profile drawer, collapsed menu and undo, context menu and privacy, Orbit icon sizes, global and per-profile wallpapers survive privacy, zero brightness recovery, failed image preservation, appearance panels, private blur, busy account list, labelled toolbar, Chrome and custom palettes, quota colors, five profile layouts from 930x610 to 2560x1440, other tabs at minimum and maximum tested sizes, overview action sizes, filtered sort labels, narrow and wide layouts, smart recommendations and sorting, profile accent and background, privacy, direct API polling, 403 HTML redaction, one-minute intervals, desktop close/switch/reopen, CLI guard, cancel, timeout, relaunch failure, resumed chat and active account validation, account-scoped local Codex usage, updated files, partial records, stale, ambiguous, wrong bucket, rejected owner, CLI priority, 12-month heatmap, active time and idle gaps, mini-mode and lock, three widget sizes, wallpaper and privacy, event redaction, integrity checks, quota import validation, calendar navigation, leap year, date selection, avatar privacy, widget render, API statuses, empty quota rejection, changed EXE rejection, overview, grouped reset times, private schedule, expiry, groups, notes, manual order, encrypted daily backups, switching history, interval, graph, theme, privacy and lock overlay, compact layout, analytics, timers, pins, sort modes, dates, privacy, notifications logic, DPAPI backup restore and tamper rejection, tray text, 8 simulated profiles, network pause and recovery, schedule, retry, stale badge, weekly-only, cache, search, CSWF merge, duplicate and corruption checks, active login preservation, email matching, DPAPI, switch, rollback, rotated login preservation, quota parsing, external-login sync and WPF render");
             Shutdown();
         }
         catch (Exception ex)

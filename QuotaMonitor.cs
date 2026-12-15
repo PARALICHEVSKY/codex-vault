@@ -59,7 +59,17 @@ internal sealed class QuotaSchedule
 public sealed partial class MainWindow
 {
     private readonly QuotaSchedule schedule = new();
-    private readonly ChatGptUsageClient usage = new();
+    private ChatGptUsageClient usage = new();
+
+    private void ApplyOpenAiProxy()
+    {
+        string proxy = "";
+        try { proxy = OpenAiProxy.Normalize(options.OpenAiProxy); }
+        catch (InvalidOperationException) { proxy = ""; }
+        options.OpenAiProxy = proxy;
+        CodexClient.Proxy = preview ? "" : proxy;
+        if (!preview) usage = new ChatGptUsageClient(proxy: proxy);
+    }
     private readonly DispatcherTimer quotaTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private Task? pendingCheck;
     private bool exitAfterCheck;
