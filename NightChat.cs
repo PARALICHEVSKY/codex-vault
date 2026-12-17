@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         body.Children.Add(title);
         var summary=Caption(hidden?"Чат скрыт в режиме приватности":chosen
             ?"«Начать» сразу отправит продолжение в этот чат; после каждого переключения аккаунта Vault снова откроет его и повторит отправку."
-            :"При «Начать» Vault откроет Codex в этом чате, чтобы вы написали задачу; продолжение отправится после смены аккаунта. Можно выбрать конкретный чат.",13,Subtle);
+            :"«Начать» откроет последний активный чат в Codex и сразу отправит в него продолжение; после каждого переключения аккаунта повторит отправку. Можно выбрать конкретный чат.",13,Subtle);
         summary.Margin=new Thickness(0,3,0,0);body.Children.Add(summary);
         bar.Children.Add(body);
         var card=Tile(bar,new Thickness(17,12,16,12));card.Margin=new Thickness(0,6,0,0);return card;

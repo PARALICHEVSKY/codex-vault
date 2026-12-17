@@ -214,6 +214,16 @@ public sealed partial class MainWindow
         Test(calls.Count==1 && calls[0].Target==others[0].Identity.Id && calls[0].Text==nightDraft && calls[0].Thread==g2 &&
              store.ActiveIdentity()?.Id==others[0].Identity.Id,"start switches account and immediately continues chosen chat");
         AtomicFile.Write(store.AuthPath,activeProfile.Auth);Refresh();calls.Clear();
+        // The same immediate continuation works for "last active chat" (no concrete chat chosen).
+        options.NightChatId="";options.NightChatTitle="";
+        SetQuota(activeProfile.Identity.Id,Snap(80,80));
+        SetQuota(others[0].Identity.Id,Snap(70,75));
+        SetQuota(others[1].Identity.Id,Snap(0,30));
+        PilotStartCoreAsync(CancellationToken.None).GetAwaiter().GetResult();
+        Test(calls.Count==1 && calls[0].Target==others[0].Identity.Id && calls[0].Text==nightDraft && calls[0].Thread==g1 &&
+             store.ActiveIdentity()?.Id==others[0].Identity.Id,"start switches and immediately continues last active chat");
+        AtomicFile.Write(store.AuthPath,activeProfile.Auth);Refresh();calls.Clear();
+        options.NightChatId=g2;options.NightChatTitle="Подготовить инструменты для разработки…";
         SetQuota(activeProfile.Identity.Id,Snap(80,80));
         SetQuota(others[0].Identity.Id,Snap(0,30));
         SetQuota(others[1].Identity.Id,Snap(0,20));

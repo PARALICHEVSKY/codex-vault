@@ -5,9 +5,14 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.11.4** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
+**2.11.5** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
 
 Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
+
+## What's new in 2.11.5
+
+- **“Начать” now sends “Продолжи” into the last active chat too.** Previously the automatic start continuation worked only for a concrete chosen chat; now in both modes Vault opens the target chat (chosen or last active/open) and immediately sends the continuation text, confirming delivery from the chat log. If there is no active chat yet, Vault opens Codex for you to write the task.
+- The tab description, Start tooltip and the “Чат для продолжения” text were updated.
 
 ## What's new in 2.11.4
 

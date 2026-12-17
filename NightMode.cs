@@ -288,10 +288,9 @@ public sealed partial class MainWindow
         var nextId=NightWatch.NextAvailable(order,active,DateTimeOffset.Now);
         var target=nextId==null?null:usable.First(p=>p.Identity.Id==nextId);
         var chat=ResolvePilotChat(active);
-        // A concrete chat chosen in «Чат для продолжения» means the user wants to resume
-        // that chat: after «Начать» Vault immediately sends the continuation text there.
-        // «Последний активный чат» keeps the manual flow — the user writes the task.
-        bool sendNow=chat.Explicit && !string.IsNullOrEmpty(chat.ThreadId);
+        // Both a concrete chat and the last active chat mean the user wants to resume
+        // work in that chat: after «Начать» Vault immediately sends the continuation text.
+        bool sendNow=!string.IsNullOrEmpty(chat.ThreadId);
         if(preview)
         {
             if(target!=null && (target.Identity.Id!=active || sendNow) && pilotSwitchHook!=null)
@@ -769,7 +768,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            Explain("Автопилот сам продолжает задачу в Codex, когда на активном аккаунте заканчивается лимит. Выберите аккаунты, чат и время и нажмите «Начать» — Vault сразу переключится на следующий доступный выбранный аккаунт и откроет Codex в выбранном чате. Если чат выбран конкретно, Vault сразу отправит в него продолжение; если оставлен «Последний активный» — откроет Codex, чтобы вы написали задачу.",Brushes.White,0);
+            Explain("Автопилот сам продолжает задачу в Codex, когда на активном аккаунте заканчивается лимит. Выберите аккаунты, чат и время и нажмите «Начать» — Vault сразу переключится на следующий доступный выбранный аккаунт, откроет Codex в выбранном чате (или в последнем активном) и сразу отправит туда продолжение.",Brushes.White,0);
             Explain("Когда лимит закончится, Vault закроет Codex, войдёт в следующий выбранный аккаунт, снова откроет тот же чат и отправит в него продолжение (по умолчанию «Продолжи»). Когда аккаунты закончатся, автопилот дождётся ближайшего сброса лимита и продолжит. Если доступного следующего аккаунта нет, Vault останется на текущем.",VaultArt.Paint("C1D4D9"),7);
             Explain("Vault можно свернуть в трей. Компьютер и Codex должны оставаться включёнными, Windows — разблокированной (не блокируйте экран и отключите спящий режим). Не переключайте аккаунты вручную во время работы автопилота.",VaultArt.Paint("C1D4D9"),5);
         }
@@ -803,7 +802,7 @@ public sealed partial class MainWindow
             intro.Children.Add(controls);
             controls=new WrapPanel{Margin=new Thickness(0,8,0,0)};
             nightStart=PageAction("Начать  ↗",StartNight,true);
-            nightStart.ToolTip="Переключиться на следующий выбранный аккаунт, открыть выбранный чат и включить автопилот; для выбранного конкретного чата — сразу отправить продолжение";
+            nightStart.ToolTip="Переключиться на следующий выбранный аккаунт, открыть чат и сразу отправить продолжение";
             controls.Children.Add(nightStart);
             nightStart.Margin=new Thickness(0);
             var end=Caption(ends,13,Brushes.LightGray);
