@@ -111,6 +111,7 @@ public sealed partial class MainWindow
         Search.Clear();RenderOverview();UpdateLayout();
         Width=originalSize.Width;Height=originalSize.Height;UpdateLayout();ResizeBoard();RenderOverview();UpdateLayout();
         RenderOverview();
+        VerifyExperience(output,capture);
         VerifySizes(output,capture);
         VerifyInterface(output,capture);
         VerifyNight(output,capture);
@@ -159,7 +160,7 @@ public sealed partial class MainWindow
             Width=w;Height=h;UpdateLayout();ResizeBoard();UpdateLayout();
             void Shot(string name)=>capture((FrameworkElement)Content,Path.Combine(output,$"{name}-{w}.png"));
             SetView(false);UpdateLayout();
-            if(ActionStrip.Children.Count!=6 || ActionStrip.ActualWidth+OpenAction.ActualWidth+12+Fold.ActualWidth+3+(Commands.IsVisible?Commands.ActualWidth+3:0)>TopBar.ActualWidth-TopBar.Padding.Left-TopBar.Padding.Right+1 ||
+            if(ActionStrip.Children.Count!=6 || CaptionKeys.TranslatePoint(new Point(CaptionKeys.ActualWidth,0),TopBar).X>TopBar.ActualWidth+1 || ActionStrip.TranslatePoint(new Point(),TopBar).X<Fold.ActualWidth || ActionStrip.ActualWidth+OpenAction.ActualWidth+12+Fold.ActualWidth+3+(Commands.IsVisible?Commands.ActualWidth+3:0)>TopBar.ActualWidth-TopBar.Padding.Left-TopBar.Padding.Right+1 ||
                ActionStrip.Children.OfType<Button>().Any(b=>b.Content is not StackPanel p || p.Children.Count!=2 ||
                   p.Children[1] is not TextBlock t || string.IsNullOrEmpty(t.Text) || !t.IsVisible || t.ActualWidth>b.ActualWidth))
                 throw new InvalidOperationException($"Missing or clipped toolbar label at {w}");

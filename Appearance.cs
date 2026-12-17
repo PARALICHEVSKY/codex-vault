@@ -17,6 +17,7 @@ public sealed partial class MainWindow
         bool on=options.Private && present;
         element.Effect=on?new BlurEffect{Radius=element is TextBlock t?Math.Clamp(t.FontSize*.48,7,22):8,RenderingBias=RenderingBias.Performance}:null;
         ToolTipService.SetIsEnabled(element,!on);
+        if(on && Motion && element.Effect is BlurEffect mask)mask.BeginAnimation(BlurEffect.RadiusProperty,Glide(mask.Radius*.6,mask.Radius,180));
     }
 
     private bool mini;
@@ -27,7 +28,7 @@ public sealed partial class MainWindow
     private void SetMini(bool on)
     {
         if(locked || operation!=null || on==mini)return;
-        mini=on;RefreshSilk();UpdateFrost();
+        mini=on;FitScale();RefreshSilk();UpdateFrost();
         Backdrop.Visibility=mini || locked || Backdrop.Source==null?Visibility.Collapsed:Visibility.Visible;
         if(on)
         {
@@ -74,7 +75,7 @@ public sealed partial class MainWindow
             var cell=Caption(label,12,Subtle);cell.TextAlignment=TextAlignment.Right;cell.Width=52;
             DockPanel.SetDock(cell,Dock.Right);headings.Children.Add(cell);
         }
-        headings.Children.Add(Caption("Профиль",12,Subtle));
+        headings.Children.Add(Caption(T("Профиль"),12,Subtle));
         DockPanel.SetDock(headings,Dock.Top);body.Children.Add(headings);
         var list=new StackPanel();
         foreach(var p in Ordered(store.Data.Profiles,activeId))
@@ -132,7 +133,7 @@ public sealed partial class MainWindow
     private void ApplyAppearance()
     {
         profileStyle=SelectedStyle();
-        var wallpaper=locked?null:profileStyle.background??options.Wallpaper;
+        var wallpaper=locked?null:profileStyle.background??(options.MotionFile==null?options.Wallpaper:null);
         if((profileStyle.accent??(options.CustomPalette?options.AccentHex:null)) is {Length:6} hex && hex.All(Uri.IsHexDigit)) Resources["Mint"]=VaultArt.Paint(hex);
 
         FirstBar.Animate=SecondBar.Animate=Motion;

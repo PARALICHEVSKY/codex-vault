@@ -15,13 +15,13 @@ public sealed class ChromeDial : FrameworkElement
     private string caption="",reset="";
     internal void Update(QuotaWindow? value,string name)
     {
-        string when=value?.Reset is {} at?"Сброс "+at.LocalDateTime.ToString(at.LocalDateTime.Date==DateTime.Today?"HH:mm":"dd.MM · HH:mm"):"";
+        string when=value?.Reset is {} at?(name is "5 hours" or "Week"?"Reset ":"Сброс ")+at.LocalDateTime.ToString(at.LocalDateTime.Date==DateTime.Today?"HH:mm":"dd.MM · HH:mm"):"";
         if(value?.Remaining==remaining && caption==name && when==reset)return;
         var start=(double)GetValue(LevelProperty);
         bool tween=Animate && IsVisible && value!=null && value.Remaining!=remaining;
         remaining=value?.Remaining;caption=name;reset=when;
         BeginAnimation(LevelProperty,null);SetValue(LevelProperty,remaining??0d);
-        if(tween)BeginAnimation(LevelProperty,MainWindow.Glide(start,remaining!.Value,410));
+        if(tween)BeginAnimation(LevelProperty,MainWindow.Glide(start,remaining!.Value,295));
         string label=remaining.HasValue?$"{remaining:0.#}%":"Нет данных";
         AutomationProperties.SetName(this,$"{caption} · {label} {reset}");
         ToolTip=$"{caption} · {label} {reset}".TrimEnd();
@@ -47,7 +47,7 @@ public sealed class ChromeDial : FrameworkElement
             dc.DrawText(f,new(Math.Round(c.X-f.Width/2),Math.Round(c.Y+y*scale-f.Height/2)));
         }
         Text(caption,Math.Max(12,14*scale),Grey("C2C2C2"),-29);
-        Text(remaining.HasValue?$"{remaining:0.#}%":"—",Math.Round(36*scale),metal,3,true);
+        Text(remaining.HasValue?$"{(double)GetValue(LevelProperty):0.#}%":"—",Math.Round(36*scale),metal,3,true);
         if(reset.Contains(" · "))
         {
             var parts=reset.Split(" · ");
@@ -90,28 +90,33 @@ public sealed partial class MainWindow
     private void ResizeBoard()
     {
         if(NavWidth==null || Board==null || mini)return;
-        var width=ActualWidth>0?ActualWidth:Width;
+        var width=EffectiveWidth;
         bool profile=page==0 && !options.Overview;
         bool autoSlim=profile && width<1170;
         bool thin=options.SlimMenu || autoSlim;
         Fold.IsEnabled=!autoSlim;
-        Fold.ToolTip=autoSlim?"Меню свёрнуто по ширине окна":thin?"Развернуть меню":"Свернуть меню";
-        Commands.Visibility=width-(thin?72:width<1110?182:212)<770?Visibility.Collapsed:Visibility.Visible;
+        Fold.ToolTip=T(autoSlim?"Меню свёрнуто по ширине окна":thin?"Развернуть меню":"Свернуть меню");
+        Commands.Visibility=width-(thin?72:width<1110?182:212)<915?Visibility.Collapsed:Visibility.Visible;
         NavWidth.Width=new GridLength(thin?72:width<1110?182:212);
         BrandName.FontSize=BrandSuffix.FontSize=width<1110?18:22;
         BrandPanel.Margin=new Thickness(thin?6:9,0,0,0);
-        StorageFooter.Visibility=ActualHeight<690?Visibility.Collapsed:Visibility.Visible;
-        StorageTitle.Text=width<1110?"Хранилище":"Локальное хранилище";
-        bool compactTools=width-NavWidth.Width.Value<1020;
+        StorageFooter.Visibility=EffectiveHeight<690?Visibility.Collapsed:Visibility.Visible;
+        StorageTitle.Text=T(width<1110?"Хранилище":"Локальное хранилище");
+        var narrow=width-NavWidth.Width.Value<870;
+        var openPair=(StackPanel)OpenAction.Content;
+        openPair.Children[0].Visibility=narrow?Visibility.Collapsed:Visibility.Visible;
+        ((TextBlock)openPair.Children[1]).Margin=new Thickness(narrow?0:12,0,0,0);
+        OpenAction.ToolTip=narrow?"Открыть Codex":null;
+        bool compactTools=width-NavWidth.Width.Value<1145;
         TopBar.Padding=new Thickness(compactTools?10:22,0,compactTools?10:22,0);
-        PageTrail.Visibility=width-NavWidth.Width.Value<1130?Visibility.Collapsed:Visibility.Visible;
-        Crumb.Visibility=width-NavWidth.Width.Value<1300?Visibility.Collapsed:Visibility.Visible;
+        PageTrail.Visibility=width-NavWidth.Width.Value<1250?Visibility.Collapsed:Visibility.Visible;
+        Crumb.Visibility=width-NavWidth.Width.Value<1430?Visibility.Collapsed:Visibility.Visible;
         foreach(var b in ActionStrip.Children.OfType<Button>())
         {
             var pair=(StackPanel)b.Content;
             pair.Orientation=compactTools?Orientation.Vertical:Orientation.Horizontal;
             ((TextBlock)pair.Children[0]).Margin=compactTools?new Thickness(0,0,0,4):new Thickness(0,0,8,0);
-            b.Width=compactTools?(width-NavWidth.Width.Value<810?76:83):double.NaN;
+            b.Width=compactTools?(width-NavWidth.Width.Value<800?72:width-NavWidth.Width.Value<930?76:83):double.NaN;
             b.Height=compactTools?54:40;
             b.FontSize=compactTools?12:13;
             b.Padding=new Thickness(compactTools?3:10,0,compactTools?3:10,0);
@@ -122,27 +127,24 @@ public sealed partial class MainWindow
         ProfileRail.Visibility=profile?Visibility.Visible:Visibility.Collapsed;
         bool wide=width>=1640;
         ListWidth.Width=new GridLength(profile?(width<1200?310:wide?Math.Min(450,Math.Round(width*.21)):340):0);
-        bool tall=ActualHeight>=1110 && width>=1300;
-        ProfileTop.Height=new GridLength(tall?214:ActualHeight<820?154:180);
-        MeterHeight.Height=new GridLength(tall?210:ActualHeight<820?140:168);
+        bool tall=EffectiveHeight>=1110 && width>=1300;
+        ProfileTop.Height=new GridLength(tall?214:EffectiveHeight<820?154:180);
+        MeterHeight.Height=new GridLength(tall?210:EffectiveHeight<820?140:168);
         double room=width-NavWidth.Width.Value-ListWidth.Width.Value-80;
         FirstQuota.FontSize=SecondQuota.FontSize=room<585?20:room<720?24:tall?36:29;
-        QuotaHeading.Text=room<720?"Лимиты":"Остаток лимитов";
+        QuotaHeading.Text=T(room<720?"Лимиты":"Остаток лимитов");
         PingCaption.Visibility=ShareCaption.Visibility=room<660?Visibility.Collapsed:Visibility.Visible;
         PingButton.Padding=ShareButton.Padding=room<660?new Thickness(11,0,7,0):new Thickness(14,0,14,0);
         FitName();
         if(UsagePreview.IsVisible!=tall && profile && tall)RenderProfileGraph(Selected);
         UsagePreview.Visibility=tall?Visibility.Visible:Visibility.Collapsed;
         ProfileBody.Margin=new Thickness(wide?40:22,wide?34:22,wide?40:22,24);
-        ScheduleColumn.Width=wide?new GridLength(.88,GridUnitType.Star):new GridLength(0);
-        Grid.SetColumn(ScheduleSection,wide?1:0);
-        Grid.SetRow(ScheduleSection,wide?0:1);
-        ScheduleSection.Margin=wide?new Thickness(24,0,0,0):new Thickness(0,15,0,0);
+        if(IsLoaded && deckWide!=wide && !locked)ArrangeDeck(wide);
         Extra.Margin=new Thickness(width<1100?20:36,wide?36:26,width<1100?20:36,26);
         Board.Margin=new Thickness(width<1100?20:36,0,width<1100?20:36,26);
-        Spotlight.Height=ActualHeight<750?193:width<1150?211:242;
+        Spotlight.Height=EffectiveHeight<750?193:width<1150?211:242;
         FitSuggestion();
-        CurrentPage.Text=page switch {1=>"Календарь",2=>"Диагностика",3=>"Активность",4=>"Поделиться",5=>"Автопилот",_=>profile?"Аккаунты":"Обзор"};
+        CurrentPage.Text=T(page switch {1=>"Календарь",2=>"Диагностика",3=>"Активность",4=>"Поделиться",5=>"Автопилот",_=>profile?"Аккаунты":"Обзор"});
     }
 
     private void RefreshAllClick(object sender,RoutedEventArgs e)=>CheckAllLimits();
@@ -160,21 +162,23 @@ public sealed partial class MainWindow
     private static TextBlock Glyph(string glyph,double size=16)=>new(){Text=glyph,FontSize=size,FontFamily=new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),VerticalAlignment=VerticalAlignment.Center,Foreground=Brushes.Silver};
     private Border StatCard(string title,string number,string glyph,string? detail=null,string? note=null,Brush? color=null)
     {
+        bool ice=options.CustomPalette&&options.Theme==6;
         var line=new DockPanel();
         var symbol=Glyph(glyph,15);
         symbol.Foreground=glyph switch{"\uE73E"=>Accent,"\uE823"=>VaultArt.Paint("E8C87F"),"\uE9D2"=>VaultArt.Paint("FF8D92"),_=>VaultArt.Paint("A4C8FF")};
         DockPanel.SetDock(symbol,Dock.Right);line.Children.Add(symbol);
-        line.Children.Add(Caption(title,13,Subtle));
+        if(ice)symbol.Foreground=VaultArt.Paint("24637F");
+        line.Children.Add(Caption(T(title),13,ice?VaultArt.Paint("354F60"):Subtle));
         var stack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         stack.Children.Add(line);
-        var num=Caption(number,28,color,true);num.Margin=new Thickness(0,6,0,0);stack.Children.Add(num);
+        var num=Caption(number,28,ice?VaultArt.Paint("102E42"):color,true);num.Margin=new Thickness(0,6,0,0);stack.Children.Add(num);
         if(note!=null)
         {
             var sub=Caption(note,13,Subtle);sub.Margin=new Thickness(0,4,0,0);sub.ToolTip=note;stack.Children.Add(sub);
         }
-        return new FrostPane{Background=(Brush)FindResource("Glass"),BorderBrush=(Brush)FindResource("Glint"),
+        return new FrostPane{Background=ice?VaultArt.Blend(.45,"F4F6FCFF","E8C8DFEE","D4BBD8E8"):(Brush)FindResource("Glass"),BorderBrush=(Brush)FindResource("Glint"),
             BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(17),Child=stack,ToolTip=detail??title,
-            Height=note!=null?120:ActualHeight<750?81:94,Padding=new Thickness(ActualWidth<1140?11:19,0,ActualWidth<1140?10:17,0),Margin=new Thickness(6,0,6,0)};
+            Height=note!=null?120:EffectiveHeight<750?81:94,Padding=new Thickness(EffectiveWidth<1140?11:19,0,EffectiveWidth<1140?10:17,0),Margin=new Thickness(6,0,6,0)};
     }
 
     private Border SmallAvatar(Profile p,double size=34)
@@ -202,6 +206,7 @@ public sealed partial class MainWindow
     private Dictionary<(string,int),double?> previousBars=new();
     private void BuildTable(List<Profile> profiles,Profile? best)
     {
+        var oldHeight=AccountGrid.ActualHeight;
         var prior=previousBars;
         previousBars=new();
         var oldY=AccountGrid.Children.OfType<Button>().Where(b=>b.Tag is string && b.IsArrangeValid)
@@ -209,7 +214,7 @@ public sealed partial class MainWindow
         AccountGrid.Children.Clear();
         VisibleTotal.Text=profiles.Count.ToString();
         FilterReset.Visibility=boardFilter!=0 || group!=null || Search.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
-        bool narrow=ActualWidth<1140;
+        bool narrow=EffectiveWidth<1140;
         Grid Line()
         {
             var grid=new Grid();
@@ -220,7 +225,7 @@ public sealed partial class MainWindow
         var header=Line();header.Margin=new Thickness(12,0,12,10);
         bool hasArchive=profiles.Any(p=>Category(p)!=1);
         var names=new[]{"Профиль","Тариф","5 часов","Неделя",hasArchive?"Статус":"Сброс 5 ч"};
-        for(var i=0;i<names.Length;i++)Place(header,Caption(names[i],12,Subtle),i);
+        for(var i=0;i<names.Length;i++)Place(header,Caption(T(names[i]),12,Subtle),i);
         AccountGrid.Children.Add(header);
         var sorted=GroupedRows(profiles);
         if(profiles.Count==0)
@@ -239,7 +244,7 @@ public sealed partial class MainWindow
             if(active || recommended)
             {
                 string word=active?"Активен":"Выбор Vault";
-                var badge=new Border{Child=Caption(narrow?(active?"●":"✓"):word,11,Brushes.Gainsboro),VerticalAlignment=VerticalAlignment.Center,
+                var badge=new Border{Child=Caption(narrow?(active?"●":"✓"):T(word),11,Brushes.Gainsboro),VerticalAlignment=VerticalAlignment.Center,
                     CornerRadius=new CornerRadius(12),Padding=new Thickness(8,3,8,3),BorderThickness=new Thickness(1),
                     BorderBrush=VaultArt.Paint("454545"),Margin=new Thickness(6,0,0,0),ToolTip=word};
                 DockPanel.SetDock(badge,Dock.Right);identity.Children.Add(badge);
@@ -269,7 +274,7 @@ public sealed partial class MainWindow
             if(archived)
             {
                 var state=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-                state.Children.Add(Caption(checkingId==p.Identity.Id?"Проверка…":"Недоступен",12,Brushes.LightGray,true));
+                state.Children.Add(Caption(T(checkingId==p.Identity.Id?"Проверка…":"Недоступен"),12,Brushes.LightGray,true));
                 var check=p.Quotas!.Checked.LocalDateTime;
                 state.Children.Add(Caption(check.ToString(check.Date==DateTime.Today?"HH:mm":"dd.MM HH:mm"),11,Subtle));
                 Place(grid,state,4);
@@ -278,12 +283,12 @@ public sealed partial class MainWindow
             {
                 var state=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
                 var flag=Category(p);
-                state.Children.Add(Caption(flag==3?"Исчерпан":flag==2?"Недоступен":"Доступен",12,flag==3?QuotaTone.For(0):Brushes.Gainsboro,true));
+                state.Children.Add(Caption(T(flag==3?"Исчерпан":flag==2?"Недоступен":"Доступен"),12,flag==3?QuotaTone.For(0):Brushes.Gainsboro,true));
                 if(flag==2)state.Children.Add(Caption(p.Quotas?.Windows.Short==null?"Нет 5 ч":"Нет недели",11,Subtle));
                 else if(stamp.HasValue)state.Children.Add(Caption($"Сброс {stamp.Value.LocalDateTime:HH:mm}",11,Subtle));
                 Place(grid,state,4);
             }
-            else Place(grid,Caption(checkingId==p.Identity.Id?"Проверка…":old?"Недоступен":stamp?.LocalDateTime.ToString("HH:mm")??"—",12.5,old?Subtle:Brushes.LightGray),4);
+            else Place(grid,Caption(checkingId==p.Identity.Id?T("Проверка…"):old?T("Недоступен"):stamp?.LocalDateTime.ToString("HH:mm")??"—",12.5,old?Subtle:Brushes.LightGray),4);
             var arrow=Glyph("\uE76C",13);arrow.HorizontalAlignment=HorizontalAlignment.Right;Place(grid,arrow,5);
             var button=new Button{Style=(Style)FindResource("Bare"),Content=grid,Padding=new Thickness(11,0,11,0),Height=dense?40:options.Compact?56:68,
                 BorderThickness=recommended?new Thickness(1):new Thickness(0,1,0,0),BorderBrush=VaultArt.Paint(recommended?"434343":"202020"),
@@ -301,7 +306,19 @@ public sealed partial class MainWindow
             button.Tag=p.Identity.Id;
             if(oldY.TryGetValue(p.Identity.Id,out var priorY) && Motion)
                 button.Loaded+=(_,_)=>{if(button.Parent==AccountGrid)AnimateRow(button,priorY-button.TranslatePoint(new Point(),AccountGrid).Y);};
+            else if(Motion && SummaryView.IsVisible && oldY.Count!=0){
+                button.ClipToBounds=true;
+                button.BeginAnimation(HeightProperty,Glide(0,button.Height,190));
+                Fade(button);
+            }
             AccountGrid.Children.Add(button);
+        }
+        // Collapse the space left by removed rows without retaining their names or photo.
+        AccountGrid.BeginAnimation(MinHeightProperty,null);
+        if(Motion && SummaryView.IsVisible && oldY.Count>profiles.Count && oldHeight>0){
+            AccountGrid.Measure(new Size(Math.Max(1,AccountGrid.ActualWidth),double.PositiveInfinity));
+            if(oldHeight>AccountGrid.DesiredSize.Height)
+                AccountGrid.BeginAnimation(MinHeightProperty,Glide(oldHeight,AccountGrid.DesiredSize.Height,260));
         }
     }
 
@@ -309,11 +326,23 @@ public sealed partial class MainWindow
     internal static Brush ChromeAvatar(Profile p,int index,bool privacy)
     {
         if(!privacy && (p.Info?.Portrait!=null || p.Info?.Scene!=null))return Portrait.For(p,index,false);
-        var brush=new LinearGradientBrush{StartPoint=new Point(.1,.05),EndPoint=new Point(.84,.9)};
-        var accent=!privacy && p.Info?.AccentHex is {Length:6} key && key.All(Uri.IsHexDigit)?key:"BEBEBE";
-        foreach(var (offset,hex) in new[]{(0d,accent),(.27,"535353"),(.65,"1A1A1A"),(1d,"414141")})
-            brush.GradientStops.Add(new GradientStop(((SolidColorBrush)VaultArt.Paint(hex)).Color,offset));
-        brush.RelativeTransform=new RotateTransform(32*(index%7),.5,.5);
+        var i=privacy?0:p.Identity.Id.Aggregate(17,(n,c)=>unchecked(n*31+c))&int.MaxValue;
+        string[] inks=["57E2CA","839EFA","B897F4","FF987C","78C3F7","EBA4CF","F3C470","7EDCA8"];
+        var accent=privacy?"9AA4AB":p.Info?.AccentHex is {Length:6} key && key.All(Uri.IsHexDigit)?key:inks[i%inks.Length];
+        var drawing=new DrawingGroup();
+        using(var dc=drawing.Open()){
+            dc.DrawRectangle(VaultArt.Blend(1.2,accent,"24313C","10131A"),null,new Rect(0,0,44,44));
+            dc.PushClip(new RectangleGeometry(new Rect(0,0,44,44)));
+            for(int j=0;j<4;j++) {
+                dc.PushTransform(new RotateTransform((i%73)-36,22,22));
+                dc.DrawEllipse(VaultArt.Blend(1.5,"AD"+accent,"292B38","0F151D"),new Pen(VaultArt.Paint("58FFFFFF"),.6),
+                    new Point(12+j*4,32+j*5),34,16);
+                dc.Pop();
+            }
+            dc.Pop();
+            dc.DrawEllipse(VaultArt.Paint("B311161B"),null,new Point(22,22),13,13);
+        }
+        var brush=new DrawingBrush(drawing);
         brush.Freeze();return brush;
     }
 }

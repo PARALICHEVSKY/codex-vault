@@ -107,7 +107,7 @@ public sealed partial class MainWindow
         }
         DockPanel.SetDock(choose,Dock.Right);header.Children.Add(choose);
         var pageTitle=new StackPanel();
-        pageTitle.Children.Add(Caption("Активность",30,null,true));
+        pageTitle.Children.Add(Caption(T("Активность"),30,null,true));
         if(profile!=null)
         {
             var identity=Caption(NameFor(profile),14,Subtle);identity.ToolTip=identity.Text;BlurIdentity(identity);
@@ -181,7 +181,7 @@ public sealed partial class MainWindow
         var hint=Caption((options.TrackTime?"Время в активном окне Codex или ChatGPT. Простой больше 2 минут исключён.":"Учёт времени отключён в настройках.")+
             " Расход за 5 часов и неделю показан в процентных пунктах. Серый день означает отсутствие замеров.",13,Subtle);
         hint.TextWrapping=TextWrapping.Wrap;Extra.Children.Add(hint);
-        var head=Caption("История по дням",18,null,true);head.Margin=new Thickness(0,17,0,10);Extra.Children.Add(head);
+        var head=Caption(T("История по дням"),18,null,true);head.Margin=new Thickness(0,17,0,10);Extra.Children.Add(head);
         var log=new StackPanel();
         void Line(string date,string time,string shortUse,string longUse,bool title=false)
         {

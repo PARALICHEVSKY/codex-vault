@@ -17,7 +17,7 @@ public sealed partial class MainWindow
 
     private Button ActionButton(string caption,Action handler,bool highlighted=false)
     {
-        var b=new Button{Content=caption,MinHeight=33,Padding=new Thickness(12,5,12,5),Margin=new Thickness(6,0,0,0),
+        var b=new Button{Content=T(caption),MinHeight=33,Padding=new Thickness(12,5,12,5),Margin=new Thickness(6,0,0,0),
             FontSize=13,Style=(Style)FindResource(highlighted?"Primary":(object)typeof(Button))};
         b.Click+=(_,_)=>handler();
         return b;
@@ -65,7 +65,7 @@ public sealed partial class MainWindow
         Extra.Children.Add(header);
         var today=DateOnly.FromDateTime(DateTime.Today);
         var dates=rows.Select(p=>(p,day:Deadline(p))).OrderBy(x=>x.day).ToList();
-        bool split=ActualWidth>=1320;
+        bool split=EffectiveWidth>=1320;
         var body=new StackPanel();
         var weekdays=new UniformGrid{Columns=7,Margin=new Thickness(0,0,0,7)};
         foreach(var name in "Пн Вт Ср Чт Пт Сб Вс".Split())
@@ -188,7 +188,7 @@ public sealed partial class MainWindow
         var all=PageAction("Проверить все через API",CheckAllLimits,true);
         all.IsEnabled=rows.Count>0 && operation==null && schedule.PauseUntil<=DateTimeOffset.UtcNow;
         DockPanel.SetDock(all,Dock.Right);heading.Children.Add(all);
-        heading.Children.Add(Caption("Диагностика",30,null,true));Extra.Children.Add(heading);
+        heading.Children.Add(Caption(T("Диагностика"),30,null,true));Extra.Children.Add(heading);
         var now=DateTimeOffset.UtcNow;
         int native=rows.Count(p=>!Old(p) && p.Quotas?.Source is ChatGptUsageClient.Source or "Codex");
         int local=rows.Count(FreshLocal);

@@ -39,9 +39,12 @@ public sealed class Wave : FrameworkElement
 public sealed class Meter : FrameworkElement
 {
     internal bool Animate { get; set; }
+    internal System.Windows.Controls.TextBlock? DisplayLabel;
     private double? target;
     private static readonly DependencyProperty DisplayProperty=DependencyProperty.Register("Display",typeof(double),typeof(Meter),
-        new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender,(d,e)=>{
+            if(d is Meter {DisplayLabel:{} label,target:not null})label.Text=$"{(double)e.NewValue:0}%";
+        }));
     public Brush Accent { get; set; } = Brushes.Aquamarine;
     internal void Update(double? value)
     {
@@ -51,7 +54,7 @@ public sealed class Meter : FrameworkElement
         BeginAnimation(DisplayProperty,null);
         SetValue(DisplayProperty,value??0d);
         if(Animate && value!=null)
-            BeginAnimation(DisplayProperty,new System.Windows.Media.Animation.DoubleAnimation(start,value.Value,TimeSpan.FromMilliseconds(370)){
+            BeginAnimation(DisplayProperty,new System.Windows.Media.Animation.DoubleAnimation(start,value.Value,TimeSpan.FromMilliseconds(295)){
                 EasingFunction=new System.Windows.Media.Animation.QuadraticEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseOut},
                 FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop});
     }
@@ -63,20 +66,28 @@ public sealed class Meter : FrameworkElement
     internal static void DrawRing(DrawingContext dc,Point c,double size,Brush ink,double remaining)
     {
         if(size<=0)return;
-        var r=size*.45;
-        var stroke=size*.053;
-        dc.DrawEllipse(new RadialGradientBrush(Color.FromRgb(14,17,18),Color.FromRgb(28,32,33)),
-            new Pen(VaultArt.Paint("394041"),stroke),c,r,r);
-        if (remaining is not > 0) return;
-        var pen = new Pen(ink,stroke) { StartLineCap=PenLineCap.Round, EndLineCap=PenLineCap.Round };
-        if (remaining >= 100) { dc.DrawEllipse(null, pen,c,r,r); return; }
-        var a = remaining*Math.PI/50;
-        var arc = new StreamGeometry();
-        using (var path = arc.Open())
-        {
-            path.BeginFigure(new(c.X, c.Y-r),false,false);
-            path.ArcTo(new(c.X+r*Math.Sin(a), c.Y-r*Math.Cos(a)), new(r,r), 0, a>Math.PI, SweepDirection.Clockwise,true,false);
+        double r=size*.445, stroke=size*.044;
+        var core=new RadialGradientBrush(VaultArt.Ink("20282C"),VaultArt.Ink("0D1014")){GradientOrigin=new(.35,.15)};
+        dc.DrawEllipse(core,new Pen(VaultArt.Paint("333C41"),stroke),c,r,r);
+        Point At(double part,double radius)=>new(c.X+radius*Math.Sin(part*2*Math.PI),c.Y-radius*Math.Cos(part*2*Math.PI));
+        for(int i=0;i<60;i++)
+            dc.DrawLine(new Pen(VaultArt.Paint(i%5==0?"87B7C7C9":"39495559"),Math.Max(.65,size*.005)),
+                At(i/60d,r-stroke*.88),At(i/60d,r-stroke*(i%5==0?1.52:1.24)));
+        if(remaining is not >0)return;
+        var t=Math.Min(.99999,remaining/100);
+        var tip=At(t,r);
+        var color=(ink as SolidColorBrush)?.Color??Colors.Aquamarine;
+        var grad=new LinearGradientBrush(Color.Multiply(color,.65f),color,38);
+        grad.GradientStops.Add(new GradientStop(color,.54));
+        var pen=new Pen(grad,stroke){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round};
+        var arc=new StreamGeometry();
+        using(var path=arc.Open()){
+            path.BeginFigure(At(0,r),false,false);
+            path.ArcTo(tip,new(r,r),0,t>.5,SweepDirection.Clockwise,true,false);
         }
         dc.DrawGeometry(null,pen,arc);
+        var light=new RadialGradientBrush(color,Color.FromArgb(0,color.R,color.G,color.B));
+        dc.DrawEllipse(light,null,tip,stroke*1.65,stroke*1.65);
+        dc.DrawEllipse(Brushes.White,null,tip,stroke*.25,stroke*.25);
     }
 }

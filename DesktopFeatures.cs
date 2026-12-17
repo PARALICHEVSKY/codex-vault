@@ -14,20 +14,14 @@ public sealed partial class MainWindow
     private bool locked, verifying, shuttingDown;
     private int lockVersion;
     private Window? widget;
-    private Window? alert;
-    private readonly DispatcherTimer toastTimeout=new(){Interval=TimeSpan.FromSeconds(6)};
+    private readonly List<Window> toasts=[];
     private DateOnly? lastBackup;
     private DateTimeOffset checkAfter;
     private static string BackupFolder=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CodexAccounts","Backups");
-    private static readonly string[] ThemeNames=["Хром","Ирис","Океан"];
     private void ApplyTheme()
     {
-        if(options.Theme is <0 or >2) options.Theme=0;
-        var theme=(options.CustomPalette?options.Theme:0) switch {
-            1=>"120F1A 1B1726 231F31 392951 221D37 191429 CEB2FF 382E50 262235",
-            2=>"0B1421 101E32 172840 183C5C 112B44 0F2034 92D8FF 1A405A 1A2E48",
-            _=>"0C0E10 101214 15191D 242C30 171D21 101417 65EBC7 20312E 1B1F22"
-        };
+        if(options.Theme<0 || options.Theme>=Skins.Length)options.Theme=0;
+        var theme=Skins[options.CustomPalette?options.Theme:0];
         var keys="Base Side PanelFill Sea Deep Night Mint Hover Plate".Split();
         foreach(var (key,hex) in keys.Zip(theme.Split()))
         {
@@ -39,7 +33,8 @@ public sealed partial class MainWindow
         graphKey=null;lastActivity=null;
         ApplyAppearance();
         if(IsLoaded && !locked) {if(page!=0)RenderExtra();else if(options.Overview) RenderOverview();}
-        if(widget!=null) {widget.Background=Background;UpdateWidget();}
+        if(widget!=null)widget.Background=Background;
+        if(IsLoaded)UpdateWidget();
     }
 
     private async Task<bool> VerifyUser(Window owner)
@@ -67,12 +62,12 @@ public sealed partial class MainWindow
     private void Lock()
     {
         if(!options.Hello)return;
-        lockVersion++;locked=true;CloseSurface();HideBanner();ClosePopup();EndDrag();SetSpin(false);RefreshSilk();UpdateFrost();operation?.Cancel();previousProfile=null;
+        lockVersion++;locked=true;FitScale();CloseSurface();HideBanner();ClosePopup();EndDrag();SetSpin(false);RefreshSilk();UpdateFrost();operation?.Cancel();previousProfile=null;
         MiniView.Visibility=Backdrop.Visibility=Visibility.Collapsed;
         MiniView.Children.Clear();Opacity=1;
         ScreenLock.Visibility=Visibility.Visible; Workspace.Visibility=Visibility.Collapsed;
         LockHint.Text="Подтверди вход, чтобы открыть профили";
-        widget?.Hide(); alert?.Close();
+        widget?.Hide();CloseIsland();DismissToasts();
         if(tray!=null) {tray.Text="Codex Vault";tray.Icon=trayIcon;iconState=null;}
         trayMenu?.Close();
         foreach(Window child in OwnedWindows.Cast<Window>().ToArray())
@@ -83,10 +78,10 @@ public sealed partial class MainWindow
     {
         var version=lockVersion;
         if(!locked || !await VerifyUser(this) || shuttingDown || version!=lockVersion) return;
-        locked=false;ScreenLock.Visibility=Visibility.Collapsed;Workspace.Visibility=Visibility.Visible;
+        locked=false;FitScale();ScreenLock.Visibility=Visibility.Collapsed;Workspace.Visibility=Visibility.Visible;
         Workspace.Visibility=mini?Visibility.Collapsed:Visibility.Visible;
         MiniView.Visibility=mini?Visibility.Visible:Visibility.Collapsed;
-        ApplyTheme();Refresh();ShowView();UpdateWidget();Maintenance();CheckIntegrity();
+        ApplyTheme();Refresh();ShowView();UpdateWidget();Maintenance();CheckIntegrity();Welcome();
     }
 
     private void SessionChanged(object sender,SessionSwitchEventArgs e)
@@ -97,7 +92,7 @@ public sealed partial class MainWindow
     private void StartDesktopFeatures()
     {
         SystemEvents.SessionSwitch+=SessionChanged;
-        toastTimeout.Tick+=(_,_)=>{toastTimeout.Stop();alert?.Close();};
+
         if(options.Hello) Lock();
         else {UpdateWidget();Maintenance();}
     }
@@ -106,7 +101,7 @@ public sealed partial class MainWindow
     {
         shuttingDown=true;
         if(!preview) SystemEvents.SessionSwitch-=SessionChanged;
-        toastTimeout.Stop();widget?.Close();alert?.Close();
+        CloseIsland();DismissToasts();widget?.Close();
     }
 
     private void WidgetClick(object sender,RoutedEventArgs e)
@@ -131,7 +126,9 @@ public sealed partial class MainWindow
         if(preview || shuttingDown)return;
         WidgetButton.Tag=options.ShowWidget?"On":null;
         WidgetButton.Foreground=options.ShowWidget?Accent:Foreground;
-        if(!options.ShowWidget || locked){widget?.Hide();return;}
+        if(!options.ShowWidget || locked){widget?.Hide();CloseIsland();return;}
+        if(options.Island){widget?.Hide();UpdateIsland();return;}
+        CloseIsland();
         if(widget==null)
         {
             widgetKey=null;widget=Floating(WidgetWidth);
@@ -219,23 +216,27 @@ public sealed partial class MainWindow
     {
         if(preview || locked || shuttingDown || tray==null)return;
         RememberNotice(title,text);
+        if(options.Private){title="Codex Vault";text="Новое уведомление";}
         if(!options.Alerts || (options.Quiet && IsQuiet(DateTime.Now.Hour,options.QuietFrom,options.QuietUntil)))return;
+        if(island!=null){ExpandIsland(title);return;}
         if(!IsVisible || WindowState==WindowState.Minimized)
         {
             tray.ShowBalloonTip(7000,title,text,System.Windows.Forms.ToolTipIcon.Info);
             return;
         }
-        alert?.Close();
-        var win=alert=Floating(340);
+        if(toasts.Count>=3)toasts[0].Close();
+        var win=Floating(340);toasts.Add(win);
         var content=new StackPanel();
         content.Children.Add(Caption(title,16,Accent,true));
         var body=Caption(text);body.Margin=new Thickness(0,6,0,0);body.TextWrapping=TextWrapping.Wrap;
         content.Children.Add(body);
         win.Content=new Border{Child=content,BorderBrush=Accent,BorderThickness=new Thickness(3,0,0,0),Padding=new Thickness(16)};
-        win.Closed+=(_,_)=>alert=null;
+        var timeout=new DispatcherTimer{Interval=TimeSpan.FromSeconds(6)};
+        timeout.Tick+=(_,_)=>win.Close();
+        win.Closed+=(_,_)=>{timeout.Stop();toasts.Remove(win);StackToasts();};
         win.MouseLeftButtonDown+=(_,_)=>win.Close();
         win.Show();win.Top=SystemParameters.WorkArea.Bottom-win.ActualHeight-20;
-        Fade(win);toastTimeout.Stop();toastTimeout.Start();
+        StackToasts();Fade(win);timeout.Start();
     }
 
     internal static string? ExpiryKey(Profile p, DateOnly today,int lead=3)

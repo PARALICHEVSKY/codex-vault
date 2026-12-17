@@ -43,8 +43,8 @@ public sealed partial class MainWindow
     {
         var best=Suggested(profiles);
         bool current=best!=null && best.Identity.Id==activeId;
-        HeroLabel.Text=best==null?"РЕКОМЕНДАЦИЯ   VAULT":current?"АКТИВНЫЙ   ПРОФИЛЬ":"РЕКОМЕНДАЦИЯ   VAULT";
-        Suggestion.Text=best==null?(profiles.Count==0?"Нет профилей":"Нет рекомендации"):NameFor(best);
+        HeroLabel.Text=T(best==null?"РЕКОМЕНДАЦИЯ   VAULT":current?"АКТИВНЫЙ   ПРОФИЛЬ":"РЕКОМЕНДАЦИЯ   VAULT");
+        Suggestion.Text=best==null?(T(profiles.Count==0?"Нет профилей":"Нет рекомендации")):NameFor(best);
         FitSuggestion();
         Suggestion.ToolTip=Suggestion.Text;
         BlurIdentity(Suggestion,best!=null);
@@ -52,11 +52,12 @@ public sealed partial class MainWindow
             ? (profiles.Count==0?"Добавь профиль или измени фильтр.":"Нет двух свежих лимитов с доступным остатком.")
             : $"{(current?"Уже активен":"Лучший запас")}  ·  5 ч {best.Quotas!.Windows.Short!.Remaining:0.#}%  ·  неделя {best.Quotas.Windows.Long!.Remaining:0.#}%";
         SuggestionNote.ToolTip="Сравниваем меньший остаток из двух свежих лимитов. При равенстве остаётся активный профиль.";
-        DialShort.Update(best?.Quotas?.Windows.Short,"5 часов");
-        DialLong.Update(best?.Quotas?.Windows.Long,"Неделя");
+        if(options.English)SuggestionNote.Text=best==null?(profiles.Count==0?"Add a profile or change filters.":"No recent pair of available limits."):$"{(current?"Already active":"Best balance")}  ·  5h {best.Quotas!.Windows.Short!.Remaining:0.#}%  ·  week {best.Quotas.Windows.Long!.Remaining:0.#}%";
+        DialShort.Update(best?.Quotas?.Windows.Short,T("5 часов"));
+        DialLong.Update(best?.Quotas?.Windows.Long,T("Неделя"));
         SuggestionButton.IsEnabled=operation==null;
         bool add=best==null && profiles.Count==0;
-        SuggestionLabel.Text=add?"Добавить аккаунт":best==null?"Диагностика":current?"Открыть профиль":"Выбрать профиль";
+        SuggestionLabel.Text=T(add?"Добавить аккаунт":best==null?"Диагностика":current?"Открыть профиль":"Выбрать профиль");
         SuggestionSymbol.Text=add?"\uE710":"\uE72A";
         SuggestionButton.Tag=best?.Identity.Id;
     }
@@ -65,7 +66,7 @@ public sealed partial class MainWindow
     {
         if(Suggestion==null || Suggestion.ActualWidth<1 || string.IsNullOrEmpty(Suggestion.Text))return;
         if(e!=null && !e.WidthChanged)return;
-        double max=ActualWidth<1140?39:ActualHeight<750?43:58;
+        double max=EffectiveWidth<1140?39:EffectiveHeight<750?43:58;
         var font=new Typeface(Suggestion.FontFamily,Suggestion.FontStyle,Suggestion.FontWeight,Suggestion.FontStretch);
         var text=new FormattedText(Suggestion.Text,Russian,FlowDirection.LeftToRight,font,max,Foreground,
             VisualTreeHelper.GetDpi(Suggestion).PixelsPerDip);

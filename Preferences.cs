@@ -37,16 +37,16 @@ public sealed partial class MainWindow
     private void UpdateTools()
     {
         AdjustList();
-        SortTitle.Text=OrderTitles[(int)options.Sort];
+        SortTitle.Text=T(OrderTitles[(int)options.Sort]);
         PrivacyIcon.Text=options.Private?"\uED1A":"\uE7B3";
-        PrivacyText.Text=options.Private?"Показать":"Скрыть";
+        PrivacyText.Text=T(options.Private?"Показать":"Скрыть");
         Privacy.Tag=options.Private?"On":null;
-        Privacy.ToolTip=(options.Private?"Показать имена и почту":"Скрыть имена и почту")+" · Ctrl+P";
+        Privacy.ToolTip=ShortcutLabel(T(options.Private?"Показать имена и почту":"Скрыть имена и почту")+" · Ctrl+P");
         System.Windows.Automation.AutomationProperties.SetName(Privacy,Privacy.ToolTip.ToString());
         Dense.ToolTip=options.Compact?"Развернуть список":"Компактный список";
         Privacy.Foreground=options.Private?Brushes.Aquamarine:Brushes.White;
         Dense.Foreground=options.Compact?Brushes.White:Subtle;
-        SearchHint.Text=options.Private?"Поиск по номеру профиля":"Поиск по имени или почте";
+        SearchHint.Text=T(options.Private?"Поиск по номеру профиля":"Поиск по имени или почте");
         if(tray!=null && !locked)
         {
             var active=store.Data.Profiles.Find(p=>p.Identity.Id==activeId);
@@ -59,6 +59,7 @@ public sealed partial class MainWindow
     {
         if(operation!=null) return;
         options.Private=!options.Private;
+        DismissToasts();CloseIsland();
         Search.Clear();
         Status.Text="";
         Notice.Visibility=Visibility.Collapsed;
@@ -95,7 +96,7 @@ public sealed partial class MainWindow
             MinWidth=((Button)sender).ActualWidth };
         foreach(SortMode key in Enum.GetValues<SortMode>())
         {
-            var option=new MenuItem {Header=OrderTitles[(int)key], IsChecked=options.Sort==key, Padding=new Thickness(10,6,8,6)};
+            var option=new MenuItem {Header=T(OrderTitles[(int)key]), IsChecked=options.Sort==key, Padding=new Thickness(10,6,8,6)};
             option.Click+=(_,_)=>ApplySort(key);
             menu.Items.Add(option);
         }
@@ -123,12 +124,13 @@ public sealed partial class MainWindow
             };
             DockPanel.SetDock(toggle,Dock.Right);
             line.Children.Add(toggle);
-            line.Children.Add(new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap});
+            line.Children.Add(new TextBlock{Text=T(label),VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap});
             stack.Children.Add(line);
         }
 
         void Choice(string label,string[] values,int index,Action<int> change)
         {
+            values=values.Select(T).ToArray();label=T(label);
             var line=new DockPanel{Margin=new Thickness(0,5,0,7)};
             var choice=new Button{Style=(Style)FindResource("BoardAction"),Content=values[index]+"  ▾",MinHeight=30,MinWidth=106,Padding=new Thickness(9,3,9,3)};
             choice.Click+=(_,_)=>{
@@ -152,17 +154,28 @@ public sealed partial class MainWindow
         AddToggle("Подтверждать переключение в мини-режиме",options.ConfirmMini,v=>options.ConfirmMini=v);
         AddToggle("Компактный список профилей",options.Compact,v=>{options.Compact=v;Refresh();});
         AddToggle("Разделять профили по группам в обзоре",options.GroupRows,v=>{options.GroupRows=v;QueueRender();});
+        stack=GroupPanel(general,"Интерфейс");
+        Choice("Язык / Language",["Русский","English · Beta"],options.English?1:0,i=>{SetLanguage(i==1);dialog.Close();});
+        RangeRow(stack,"Масштаб",75,150,options.UiScale," %",v=>{options.UiScale=v;FitScale();ResizeBoard();QueueRender();SaveOptions();});
+        Note(stack,"Масштаб ограничен размером окна, чтобы все кнопки оставались доступны.");
+        AddToggle("Меню из любого окна · Ctrl+Alt+K",options.GlobalCommands,v=>{
+            if(!GlobalKey(v))throw new System.IO.IOException();
+            options.GlobalCommands=v;
+        });
         stack=GroupPanel(general,"Быстрые действия");
         foreach(var (action,keys) in new[]{("Палитра команд","Ctrl + K"),("Календарь","Ctrl + Shift + K"),("Поиск профиля","Ctrl + F"),("Скрыть имена и почту","Ctrl + P"),("Мини-режим","Ctrl + M"),("Виджет","Ctrl + W"),("Обзор и профиль","Ctrl + D")})
         {
             var row=new DockPanel{Margin=new Thickness(0,4,0,4)};
-            var key=new Border{Child=Caption(keys,12,Brushes.Gainsboro,true),Padding=new Thickness(9,3,9,3),
+            var key=new Border{Child=Caption(ShortcutLabel(keys),12,Brushes.Gainsboro,true),Padding=new Thickness(9,3,9,3),
                 CornerRadius=new CornerRadius(6),Background=VaultArt.Paint("292929")};
-            DockPanel.SetDock(key,Dock.Right);row.Children.Add(key);row.Children.Add(Caption(action));stack.Children.Add(row);
+            DockPanel.SetDock(key,Dock.Right);row.Children.Add(key);row.Children.Add(Caption(T(action)));stack.Children.Add(row);
         }
         var widgetPage=dialog.AddPage("Виджет","\uE9D9");
         stack=GroupPanel(widgetPage,"Поверх других окон");
         options.WidgetSize=Math.Clamp(options.WidgetSize,0,2);
+        Choice("Стиль",["Карточка","Vault Island"],options.Island?1:0,i=>{options.Island=i==1;UpdateWidget();});
+        Choice("Положение Island",["Сверху","Снизу","Справа","Слева","Своё место"],Math.Clamp(options.IslandDock,0,4),i=>{options.IslandDock=i;UpdateWidget();});
+        Note(stack,"Перетащи Island за логотип, проценты или свободное место. Положение сохранится. Кнопки работают как обычно.");
         Choice("Размер",["Маленький","Средний","Большой"],options.WidgetSize,i=>{options.WidgetSize=i;UpdateWidget();});
         AddToggle("Показывать виджет",options.ShowWidget,v=>{options.ShowWidget=v;UpdateWidget();});
         AddToggle("Кольца вместо полос",options.Rings,v=>{options.Rings=v;UpdateWidget();});
@@ -274,6 +287,10 @@ public sealed partial class MainWindow
         var version=dialog.AddPage("О программе","\uE946","Codex Vault");
         stack=GroupPanel(version,"Версия "+LocalRelease.Current);
         AddUpdateActions(dialog,stack);
+        stack.Children.Add(PageAction("Что нового",()=>{dialog.Close();Dispatcher.InvokeAsync(()=>Welcome(true));},false,true));
+        stack.Children.Add(PageAction("Знакомство с Vault",()=>{dialog.Close();Dispatcher.InvokeAsync(()=>Tour(0));},false,true));
+        stack.Children.Add(PageAction("Демо-снимок 16:9",DemoPicture,false,true));
+        ShortcutControls(dialog);
         return dialog;
     }
 

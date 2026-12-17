@@ -8,6 +8,19 @@ namespace CodexAccounts;
 // One reduced, softened copy for all visible panels, aligned with the actual wallpaper.
 public sealed class FrostPane : Border
 {
+    private Point? glow;
+    protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if(Window.GetWindow(this) is not MainWindow {CardLight:true})return;
+        var point=e.GetPosition(this);
+        if(glow is {} prior && (point-prior).Length<3)return;
+        glow=point;InvalidateVisual();
+    }
+    protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);glow=null;InvalidateVisual();
+    }
     private Rect sample;
     private BitmapSource? source;
     public FrostPane()
@@ -38,10 +51,19 @@ public sealed class FrostPane : Border
             dc.Pop();
         }
         base.OnRender(dc);
+        if(glow is {} at && Window.GetWindow(this) is MainWindow {CardLight:true} host && ActualWidth>2 && ActualHeight>2){
+            var tint=((SolidColorBrush)host.FindResource("Mint")).Color;
+            Color Shade(byte alpha)=>Color.FromArgb(alpha,tint.R,tint.G,tint.B);
+            RadialGradientBrush Light(byte alpha)=>new(Shade(alpha),Shade(0)){MappingMode=BrushMappingMode.Absolute,
+                Center=at,GradientOrigin=at,RadiusX=175,RadiusY=110};
+            var r=CornerRadius.TopLeft;
+            dc.DrawRoundedRectangle(Light(20),new Pen(Light(128),1),new Rect(.5,.5,ActualWidth-1,ActualHeight-1),r,r);
+        }
     }
 }
 public sealed partial class MainWindow
 {
+    internal bool CardLight=>Motion&&!locked&&!mini;
     internal BitmapSource? SoftImage {get;private set;}
     internal Size WallpaperSize=>((FrameworkElement)Content).RenderSize;
     internal Point WallpaperOrigin(UIElement pane)=>((FrameworkElement)Content).TranslatePoint(new Point(),pane);

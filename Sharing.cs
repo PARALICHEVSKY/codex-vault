@@ -661,7 +661,7 @@ public sealed partial class MainWindow
         contacts.ToolTip = options.Private ? "Список скрыт в режиме приватности" : "Личные заметки на этом компьютере";
         contacts.IsEnabled = !options.Private;
         DockPanel.SetDock(contacts, Dock.Right); header.Children.Add(contacts);
-        titles.Children.Add(Caption("Поделиться", 27, null, true));
+        titles.Children.Add(Caption(T("Поделиться"), 27, null, true));
         var status = !string.IsNullOrEmpty(sharingError) ? "Обновление не удалось" :
             sharesSnapshot == null ? "Обновляем список…" :
             $"Входящие   {sharesSnapshot.Shared.Count(s=>s.State=="active")}      ·      Мои   {sharesSnapshot.Owned.Count(s=>s.State=="active")}";

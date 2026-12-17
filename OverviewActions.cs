@@ -19,7 +19,13 @@ public sealed partial class MainWindow
     private void SelectStatus(int status)
     {
         if(locked)return;
-        if(status==4){ScheduleSection.BringIntoView();return;}
+        if(status==4){
+            if(ScheduleSection.Parent==null){
+                options.BoardLayout=DeckItems().Select(x=>x.Id==1?x with{Visible=true}:x).ToList();
+                ArrangeDeck(deckWide);SaveOptions();UpdateLayout();
+            }
+            ScheduleSection.BringIntoView();return;
+        }
         boardFilter=boardFilter==status?0:status;
         RenderOverview();
         if(Motion)Fade(AccountGrid);
@@ -27,10 +33,10 @@ public sealed partial class MainWindow
     private void SummaryCard(string title,string number,string glyph,string? detail=null)
     {
         int status=Counts.Children.Count+1;
-        var card=StatCard(title,number,glyph,detail);
+        var card=StatCard(T(title),number,glyph,detail);
         var hint=status==4?"К расписанию сбросов":status==boardFilter?"Снять фильтр":$"Показать · {title}";
         card.ToolTip=detail!=null?hint+"\n"+detail:hint;
-        if(status==boardFilter){card.BorderBrush=Accent;card.Background=(Brush)FindResource("Hover");}
+        if(status==boardFilter){card.BorderBrush=Accent;if(!options.CustomPalette||options.Theme!=6)card.Background=(Brush)FindResource("Hover");}
         var b=new Button{Style=(Style)FindResource("SummaryLink"),Content=card,ToolTip=card.ToolTip};
         AutomationProperties.SetName(b,title+" · "+number+" · "+hint);
         b.Click+=(_,_)=>SelectStatus(status);
@@ -42,8 +48,8 @@ public sealed partial class MainWindow
         bool showGroups=named && group==null && Search.Text.Length==0;
         TableTools.Visibility=boardFilter==2 || showGroups || store.Data.Profiles.Count>=12?Visibility.Visible:Visibility.Collapsed;
         TableGroups.Visibility=showGroups?Visibility.Visible:Visibility.Collapsed;
-        TableGroups.Content=options.GroupRows?"Без групп":"По группам";
-        TableDensity.Content=options.Compact?"Крупнее":"Компактно";
+        TableGroups.Content=T(options.GroupRows?"Без групп":"По группам");
+        TableDensity.Content=T(options.Compact?"Крупнее":"Компактно");
         ReviewMissing.Visibility=boardFilter==2?Visibility.Visible:Visibility.Collapsed;
         ReviewMissing.IsEnabled=profiles.Count>0 && operation==null;
         if(!showGroups || !options.GroupRows)
@@ -55,7 +61,7 @@ public sealed partial class MainWindow
         {
             var key=items.Key;
             bool collapsed=foldedGroups.Contains(key) && Search.Text.Length==0;
-            var label=key.Length==0?"Без группы":key;
+            var label=key.Length==0?T("Без группы"):key;
             var groupButton=PageAction((collapsed?"▸   ":"▾   ")+label+"    ·    "+items.Count(),()=>{
                 if(collapsed)foldedGroups.Remove(key);else foldedGroups.Add(key);
                 RenderOverview();

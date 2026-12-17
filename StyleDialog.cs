@@ -33,7 +33,7 @@ public sealed partial class MainWindow
         // Decode before committing. A cancelled or broken file must leave the working photo intact.
         var photo=path==null?null:LoadWallpaper(path);
         if(photo!=null)EnsureVisiblePhoto();
-        options.Wallpaper=path;
+        options.Wallpaper=path;options.MotionFile=null;
         if(!locked && !options.Private && SelectedStyle().background==null)
         {
             loadedPath=path;Backdrop.Source=photo;
@@ -50,7 +50,7 @@ public sealed partial class MainWindow
     private Slider RangeRow(Panel page,string caption,int low,int high,int initial,string unit,Action<int> change)
     {
         var row=new DockPanel{Margin=new Thickness(0,5,0,5)};
-        var name=Caption(caption,14);name.Width=166;row.Children.Add(name);
+        var name=Caption(T(caption),14);name.Width=166;row.Children.Add(name);
         var value=Caption("",13,Brushes.Gainsboro,true);value.Width=60;value.TextAlignment=TextAlignment.Right;
         DockPanel.SetDock(value,Dock.Right);row.Children.Add(value);
         var slider=new Slider{Minimum=low,Maximum=high,Value=Math.Clamp(initial,low,high),TickFrequency=1,IsSnapToTickEnabled=true,
@@ -81,7 +81,7 @@ public sealed partial class MainWindow
             {
                 int id=i;
                 bool selected=(options.CustomPalette?options.Theme:0)==id;
-                var skin=new[]{("15191D","20312E","65EBC7"),("221C30","443455","CEB2FF"),("13273F","204564","92D8FF")}[i];
+                var colors=Skins[i].Split();var skin=(colors[2],colors[7],colors[6]);
                 var art=new Grid{Height=86,Margin=new Thickness(0,0,0,9)};
                 art.Children.Add(new Border{CornerRadius=new CornerRadius(8),Background=VaultArt.Paint(skin.Item1)});
                 art.Children.Add(new Border{CornerRadius=new CornerRadius(7,0,0,7),HorizontalAlignment=HorizontalAlignment.Left,
@@ -94,8 +94,8 @@ public sealed partial class MainWindow
                 var content=new StackPanel();content.Children.Add(art);
                 var title=new DockPanel();
                 if(selected){var check=Glyph("\uE73E",14);DockPanel.SetDock(check,Dock.Right);title.Children.Add(check);}
-                title.Children.Add(Caption(ThemeNames[i],14,null,true));content.Children.Add(title);
-                var tile=new Button{Content=content,Padding=new Thickness(10),Margin=new Thickness(5,0,5,0),HorizontalContentAlignment=HorizontalAlignment.Stretch,
+                title.Children.Add(Caption(T(ThemeNames[i]),14,null,true));content.Children.Add(title);
+                var tile=new Button{Content=content,Padding=new Thickness(10),Margin=new Thickness(5,0,5,10),HorizontalContentAlignment=HorizontalAlignment.Stretch,
                     BorderBrush=selected?Brushes.White:VaultArt.Paint("353535"),Background=VaultArt.Paint("141414")};
                 AutomationProperties.SetName(tile,ThemeNames[i]);
                 tile.Click+=(_,_)=>{options.CustomPalette=true;options.Theme=id;options.AccentHex=null;CommitTheme();};
@@ -126,6 +126,9 @@ public sealed partial class MainWindow
         modes.Children.Add(PageAction("Вернуть «Хром»",()=>{options.CustomPalette=false;CommitTheme();},false,true));
         modes.Children.Add(PageAction("Моя палитра",()=>{options.CustomPalette=true;CommitTheme();},false,true));
         theme.Children.Add(modes);
+        modes.Children.Add(PageAction("Экспорт",()=>ThemeFile(dialog,false),false,true));
+        modes.Children.Add(PageAction("Импорт",()=>ThemeFile(dialog,true),false,true));
+        SceneControls(dialog);
         var previewArea=new Grid{Height=156,ClipToBounds=true};
         previewArea.Children.Add(new Border{CornerRadius=new CornerRadius(12),Background=VaultArt.Paint("191919")});
         var backdrop=new Border{CornerRadius=new CornerRadius(12)};

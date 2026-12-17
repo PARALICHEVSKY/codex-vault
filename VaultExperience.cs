@@ -78,7 +78,7 @@ public sealed partial class MainWindow
         var head=new DockPanel{Margin=new Thickness(0,0,0,15)};
         var close=PageAction("Закрыть",CloseSurface,false,true);
         DockPanel.SetDock(close,Dock.Right);head.Children.Add(close);
-        head.Children.Add(Caption("Уведомления",21,null,true));
+        head.Children.Add(Caption(T("Уведомления"),21,null,true));
         DockPanel.SetDock(head,Dock.Top);panel.Children.Add(head);
         var tools=new DockPanel{Margin=new Thickness(0,14,0,0)};
         var clear=PageAction("Очистить",()=>{
@@ -91,15 +91,15 @@ public sealed partial class MainWindow
         var entries=new StackPanel();
         if(options.Notices.Count==0)
         {
-            entries.Children.Add(Caption("Новых событий нет",16,Accent,true));
+            entries.Children.Add(Caption(T("Новых событий нет"),16,Accent,true));
             Note(entries,"Здесь появятся предупреждения о низком остатке, восстановлении лимитов и окончании подписки.");
         }
         foreach(var notice in options.Notices)
         {
             var box=new StackPanel();
             box.Children.Add(Caption($"{notice.When.LocalDateTime:dd.MM  HH:mm}    "+(notice.Seen?"":"●  Новое"),12,notice.Seen?Subtle:Accent));
-            box.Children.Add(Caption(notice.Title,15,null,true));
-            Note(box,notice.Body);
+            box.Children.Add(Caption(options.Private?"Уведомление":notice.Title,15,null,true));
+            Note(box,options.Private?"Содержимое скрыто":notice.Body);
             var tile=Tile(box,new Thickness(13));tile.Margin=new Thickness(0,0,5,9);entries.Children.Add(tile);
         }
         panel.Children.Add(new ScrollViewer{Content=entries,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});

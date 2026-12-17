@@ -21,7 +21,7 @@ public sealed partial class MainWindow
 
         internal SectionDialog(MainWindow window,string title,double height=670)
         {
-            host=window;Owner=window;Title=title+" · Codex Vault";
+            title=window.T(title);host=window;Owner=window;Title=title+" · Codex Vault";
             WindowStartupLocation=WindowStartupLocation.CenterOwner;
             FontFamily=window.FontFamily;FontSize=14;Resources=window.Resources;
             Background=window.Background;Foreground=window.Foreground;
@@ -37,7 +37,7 @@ public sealed partial class MainWindow
             brand.Margin=new Thickness(10,8,0,26);DockPanel.SetDock(brand,Dock.Top);side.Children.Add(brand);
             var version=host.Caption("Codex Vault   /   "+LocalRelease.Current,12,host.Subtle);
             version.Margin=new Thickness(11,14,0,4);DockPanel.SetDock(version,Dock.Bottom);side.Children.Add(version);
-            side.Children.Add(menu);
+            side.Children.Add(new ScrollViewer{Content=menu,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
             layout.Children.Add(new Border{Background=VaultArt.Paint("111111"),BorderBrush=VaultArt.Paint("303030"),
                 BorderThickness=new Thickness(0,0,1,0),Padding=new Thickness(12,18,12,18),Child=side});
             var main=new DockPanel();
@@ -45,7 +45,7 @@ public sealed partial class MainWindow
             DockPanel.SetDock(heading,Dock.Top);main.Children.Add(heading);
             var row=new DockPanel();
             DockPanel.SetDock(Actions,Dock.Right);row.Children.Add(Actions);
-            Status=host.Caption("Изменения сохраняются автоматически",13,host.Subtle);
+            Status=host.Caption(host.T("Изменения сохраняются автоматически"),13,host.Subtle);
             Status.TextWrapping=TextWrapping.Wrap;Status.Margin=new Thickness(0,0,10,0);row.Children.Add(Status);
             Done=host.PageAction("Готово",Close,true);
             Done.MinWidth=106;Done.IsCancel=true;Actions.Children.Add(Done);
@@ -57,6 +57,7 @@ public sealed partial class MainWindow
 
         internal StackPanel AddPage(string text,string glyph,string? title=null)
         {
+            text=host.T(text);if(title!=null)title=host.T(title);
             int index=pages.Count;
             var column=new StackPanel{Margin=new Thickness(28,2,28,20)};
             var line=new StackPanel{Orientation=Orientation.Horizontal};
@@ -85,7 +86,7 @@ public sealed partial class MainWindow
         tile.Margin=new Thickness(0,0,0,14);parent.Children.Add(tile);
         if(title!=null)
         {
-            var label=Caption(title,16,null,true);label.Margin=new Thickness(0,1,0,9);
+            var label=Caption(T(title),16,null,true);label.Margin=new Thickness(0,1,0,9);
             stack.Children.Add(label);
         }
         return stack;
@@ -93,7 +94,7 @@ public sealed partial class MainWindow
 
     private TextBlock Note(Panel parent,string text)
     {
-        var label=Caption(text,13,Subtle);
+        var label=Caption(T(text),13,Subtle);
         label.TextWrapping=TextWrapping.Wrap;label.Margin=new Thickness(0,3,0,6);label.LineHeight=19;
         parent.Children.Add(label);return label;
     }

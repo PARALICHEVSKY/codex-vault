@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:CodexAccounts" Title="Codex Vault" Width="1456" Height="959" MinWidth="930" MinHeight="610"
         WindowStartupLocation="CenterScreen" Background="#141414" Foreground="#F3F3F3"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Icon="app.ico"
-        TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True">
+        Typography.NumeralAlignment="Tabular" TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True">
     <Window.Resources>
         <SolidColorBrush x:Key="Plate" Color="#1C1C1C"/>
         <SolidColorBrush x:Key="Hover" Color="#343434"/>
@@ -152,6 +152,7 @@
             <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#2B2B2B"/></Trigger></Style.Triggers>
         </Style>
         <Style x:Key="Icon" TargetType="TextBlock">
+          <Setter Property="FontWeight" Value="Medium"/>
           <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
           <Setter Property="FontSize" Value="18"/><Setter Property="VerticalAlignment" Value="Center"/>
           <Setter Property="Margin" Value="0,0,13,0"/>
@@ -353,9 +354,11 @@
           </Setter>
         </Style>
     </Window.Resources>
-    <Grid Background="{DynamicResource Base}">
+    <Grid x:Name="Stage" Background="{DynamicResource Base}">
     <Grid ClipToBounds="True" IsHitTestVisible="False"><local:OrbitSilk x:Name="Silk" Margin="-36,-18"/></Grid>
     <Image x:Name="Backdrop" IsHitTestVisible="False" Stretch="UniformToFill"/>
+    <MediaElement x:Name="Film" IsHitTestVisible="False" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="UniformToFill" IsMuted="True" Visibility="Collapsed"/>
+    <Image x:Name="AnimationFrame" IsHitTestVisible="False" Stretch="UniformToFill" Visibility="Collapsed"/>
     <Grid x:Name="Workspace">
       <Grid.ColumnDefinitions><ColumnDefinition x:Name="NavWidth" Width="212"/><ColumnDefinition/></Grid.ColumnDefinitions>
       <Grid.RowDefinitions><RowDefinition Height="70"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -368,9 +371,9 @@
               <TextBlock x:Name="BrandSuffix" Text="Vault" Foreground="#BBBBBB" FontSize="22" VerticalAlignment="Center" Margin="5,0,0,0"/>
             </StackPanel>
             <Grid Margin="0,19,0,0">
-              <StackPanel x:Name="NavItems"><Button Style="{StaticResource Nav}" x:Name="OverviewButton" Click="GoOverview" ToolTip="Обзор" AutomationProperties.Name="Обзор"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Обзор" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="ProfileTab" Click="GoProfile" ToolTip="Аккаунты" AutomationProperties.Name="Аккаунты"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Аккаунты" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="ActivityTab" Click="ActivityClick" ToolTip="Активность" AutomationProperties.Name="Активность"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Активность" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="CalendarTab" Click="CalendarClick" ToolTip="Календарь · Ctrl+Shift+K" AutomationProperties.Name="Календарь"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Календарь" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="HealthTab" Click="DiagnosticsClick" ToolTip="Диагностика" AutomationProperties.Name="Диагностика"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D2;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Диагностика" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="SharingTab" Click="SharingClick" ToolTip="Поделиться" AutomationProperties.Name="Поделиться"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72D;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Поделиться" /></StackPanel></Button>
-                <Button Style="{StaticResource Nav}" x:Name="NightTab" Click="NightClick" ToolTip="Автопилот" AutomationProperties.Name="Автопилот">
-                  <StackPanel Orientation="Horizontal"><TextBlock x:Name="NightIcon" Style="{StaticResource Icon}" Text="&#xE708;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Автопилот"/></StackPanel>
+              <StackPanel x:Name="NavItems"><Button Style="{StaticResource Nav}" x:Name="OverviewButton" Click="GoOverview" ToolTip="{DynamicResource UiLabel0}" AutomationProperties.Name="{DynamicResource UiLabel0}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel0}" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="ProfileTab" Click="GoProfile" ToolTip="{DynamicResource UiLabel1}" AutomationProperties.Name="{DynamicResource UiLabel1}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel1}" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="ActivityTab" Click="ActivityClick" ToolTip="{DynamicResource UiLabel2}" AutomationProperties.Name="{DynamicResource UiLabel2}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel2}" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="CalendarTab" Click="CalendarClick" ToolTip="{DynamicResource UiLabel3}" AutomationProperties.Name="{DynamicResource UiLabel4}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel4}" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="HealthTab" Click="DiagnosticsClick" ToolTip="{DynamicResource UiLabel5}" AutomationProperties.Name="{DynamicResource UiLabel5}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D2;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel5}" /></StackPanel></Button><Button Style="{StaticResource Nav}" x:Name="SharingTab" Click="SharingClick" ToolTip="{DynamicResource UiLabel6}" AutomationProperties.Name="{DynamicResource UiLabel6}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72D;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel6}" /></StackPanel></Button>
+                <Button Style="{StaticResource Nav}" x:Name="NightTab" Click="NightClick" ToolTip="{DynamicResource UiLabel7}" AutomationProperties.Name="{DynamicResource UiLabel7}">
+                  <StackPanel Orientation="Horizontal"><TextBlock x:Name="NightIcon" Style="{StaticResource Icon}" Text="&#xE708;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel7}"/></StackPanel>
                 </Button>
               </StackPanel>
               <Border x:Name="NavMarker" Width="3" Height="19" Margin="1,16,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Background="{DynamicResource Mint}" CornerRadius="2" IsHitTestVisible="False">
@@ -379,66 +382,71 @@
             </Grid>
           </StackPanel>
           <StackPanel DockPanel.Dock="Bottom">
-            <StackPanel x:Name="FooterItems"><Button Style="{StaticResource Nav}"  Click="LookClick" ToolTip="Оформление" AutomationProperties.Name="Оформление"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE790;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Оформление" /></StackPanel></Button><Button Style="{StaticResource Nav}"  Click="Preferences" ToolTip="Настройки" AutomationProperties.Name="Настройки"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="Настройки" /></StackPanel></Button></StackPanel>
+            <StackPanel x:Name="FooterItems"><Button Style="{StaticResource Nav}"  Click="LookClick" ToolTip="{DynamicResource UiLabel8}" AutomationProperties.Name="{DynamicResource UiLabel8}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE790;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel8}" /></StackPanel></Button><Button Style="{StaticResource Nav}"  Click="Preferences" ToolTip="{DynamicResource UiLabel9}" AutomationProperties.Name="{DynamicResource UiLabel9}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel9}" /></StackPanel></Button></StackPanel>
             <Border x:Name="StorageFooter" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,15,0,0" Padding="13,20">
-              <StackPanel Orientation="Horizontal" ToolTip="Локальное хранилище"><TextBlock Style="{StaticResource Icon}" FontSize="15" Text="&#xE72E;" Foreground="#ACACAC"/><TextBlock x:Name="StorageTitle" Text="Локальное хранилище" Foreground="#A1A1A1" FontSize="12"/></StackPanel>
+              <StackPanel Orientation="Horizontal" ToolTip="{DynamicResource UiLabel10}"><TextBlock Style="{StaticResource Icon}" FontSize="15" Text="&#xE72E;" Foreground="#ACACAC"/><TextBlock x:Name="StorageTitle" Text="{DynamicResource UiLabel10}" Foreground="#A1A1A1" FontSize="12"/></StackPanel>
             </Border>
           </StackPanel>
         </DockPanel>
       </Border>
       <Border x:Name="TopBar" Grid.Column="1" BorderThickness="0,0,0,1" Background="{DynamicResource Side}" BorderBrush="{StaticResource Line}" Padding="22,0">
         <DockPanel VerticalAlignment="Center">
-          <Button x:Name="Fold" DockPanel.Dock="Left" Style="{StaticResource Tool}" Content="&#xE700;" Click="CollapseMenu" ToolTip="Свернуть меню" AutomationProperties.Name="Боковое меню"/>
-          <Button x:Name="Commands" DockPanel.Dock="Left" Style="{StaticResource Tool}" Content="&#xE765;" Click="OpenCommands" ToolTip="Команды · Ctrl+K" AutomationProperties.Name="Палитра команд"/>
-          <Button x:Name="OpenAction" AutomationProperties.Name="Открыть Codex" DockPanel.Dock="Right" Click="OpenCodex" Style="{StaticResource BoardAction}" Margin="12,0,0,0">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="Открыть Codex" VerticalAlignment="Center"/><TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" Margin="12,0,0,0" FontSize="13"/></StackPanel>
+          <Button x:Name="Fold" DockPanel.Dock="Left" Style="{StaticResource Tool}" Content="&#xE700;" Click="CollapseMenu" ToolTip="{DynamicResource UiLabel11}" AutomationProperties.Name="{DynamicResource UiLabel12}"/>
+          <Button x:Name="Commands" DockPanel.Dock="Left" Style="{StaticResource Tool}" Content="&#xE765;" Click="OpenCommands" ToolTip="{DynamicResource UiLabel13}" AutomationProperties.Name="{DynamicResource UiLabel14}"/>
+          <StackPanel x:Name="CaptionKeys" Orientation="Horizontal" DockPanel.Dock="Right" Margin="9,0,0,0">
+            <Button Content="&#xE921;" Style="{StaticResource Tool}" FontSize="12" ToolTip="{DynamicResource UiLabel15}" Click="MinimizeVault"/>
+            <Button x:Name="MaxKey" Content="&#xE922;" Style="{StaticResource Tool}" FontSize="12" ToolTip="{DynamicResource UiLabel16}" Click="MaximizeVault"/>
+            <Button Content="&#xE8BB;" Style="{StaticResource Tool}" FontSize="13" ToolTip="{DynamicResource UiLabel17}" Click="CloseVault"/>
+          </StackPanel>
+          <Button x:Name="OpenAction" AutomationProperties.Name="{DynamicResource UiLabel18}" DockPanel.Dock="Right" Click="OpenCodex" Style="{StaticResource BoardAction}" Margin="12,0,0,0">
+            <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource UiLabel18}" VerticalAlignment="Center"/><TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" Margin="12,0,0,0" FontSize="13"/></StackPanel>
           </Button>
-          <Button DockPanel.Dock="Right" x:Name="Bell" Width="36" Height="40" Click="OpenNotices" Style="{StaticResource Tool}" ToolTip="Уведомления" AutomationProperties.Name="Уведомления">
+          <Button DockPanel.Dock="Right" x:Name="Bell" Width="36" Height="40" Click="OpenNotices" Style="{StaticResource Tool}" ToolTip="{DynamicResource UiLabel19}" AutomationProperties.Name="{DynamicResource UiLabel19}">
             <Grid><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Text="&#xEA8F;"/>
               <Ellipse x:Name="Unread" HorizontalAlignment="Right" VerticalAlignment="Top" Width="7" Height="7" Fill="{DynamicResource Mint}" Visibility="Collapsed"/>
             </Grid>
           </Button>
           <StackPanel x:Name="ActionStrip" DockPanel.Dock="Right" Orientation="Horizontal">
-            <Button x:Name="FindAction" Style="{StaticResource ToolbarAction}" Click="FocusSearch" ToolTip="Найти профиль · Ctrl+F" AutomationProperties.Name="Найти профиль · Ctrl+F">
+            <Button x:Name="FindAction" Style="{StaticResource ToolbarAction}" Click="FocusSearch" ToolTip="{DynamicResource UiLabel20}" AutomationProperties.Name="{DynamicResource UiLabel20}">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="FindActionIcon" Style="{StaticResource Icon}" FontSize="16" Text="&#xE721;" Margin="0,0,8,0" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="FindActionText" Text="Поиск" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="FindActionText" Text="{DynamicResource UiLabel21}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
               </StackPanel>
             </Button>
-            <Button x:Name="RefreshAction" Style="{StaticResource ToolbarAction}" Click="RefreshAllClick" ToolTip="Обновить все лимиты" AutomationProperties.Name="Обновить все лимиты">
+            <Button x:Name="RefreshAction" Style="{StaticResource ToolbarAction}" Click="RefreshAllClick" ToolTip="{DynamicResource UiLabel22}" AutomationProperties.Name="{DynamicResource UiLabel22}">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="RefreshActionIcon" Style="{StaticResource Icon}" FontSize="16" Text="&#xE72C;" Margin="0,0,8,0" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="RefreshActionText" Text="Обновить" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="RefreshActionText" Text="{DynamicResource UiLabel23}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
               </StackPanel>
             </Button>
-            <Button x:Name="Privacy" Style="{StaticResource ToolbarAction}" Click="TogglePrivacy" ToolTip="Скрыть имена и почту · Ctrl+P" AutomationProperties.Name="Скрыть имена и почту · Ctrl+P">
+            <Button x:Name="Privacy" Style="{StaticResource ToolbarAction}" Click="TogglePrivacy" ToolTip="{DynamicResource UiLabel24}" AutomationProperties.Name="{DynamicResource UiLabel24}">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="PrivacyIcon" Style="{StaticResource Icon}" FontSize="16" Text="&#xE7B3;" Margin="0,0,8,0" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="PrivacyText" Text="Скрыть" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="PrivacyText" Text="{DynamicResource UiLabel25}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
               </StackPanel>
             </Button>
-            <Button x:Name="WidgetButton" Style="{StaticResource ToolbarAction}" Click="WidgetClick" ToolTip="Показать или скрыть виджет · Ctrl+W" AutomationProperties.Name="Показать или скрыть виджет · Ctrl+W">
+            <Button x:Name="WidgetButton" Style="{StaticResource ToolbarAction}" Click="WidgetClick" ToolTip="{DynamicResource UiLabel26}" AutomationProperties.Name="{DynamicResource UiLabel26}">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="WidgetButtonIcon" Style="{StaticResource Icon}" FontSize="16" Text="&#xE9D9;" Margin="0,0,8,0" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="WidgetButtonText" Text="Виджет" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="WidgetButtonText" Text="{DynamicResource UiLabel27}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
               </StackPanel>
             </Button>
-            <Button x:Name="MiniAction" Style="{StaticResource ToolbarAction}" Click="MiniClick" ToolTip="Мини-режим · Ctrl+M" AutomationProperties.Name="Мини-режим · Ctrl+M">
+            <Button x:Name="MiniAction" Style="{StaticResource ToolbarAction}" Click="MiniClick" ToolTip="{DynamicResource UiLabel28}" AutomationProperties.Name="{DynamicResource UiLabel28}">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="MiniActionIcon" Style="{StaticResource Icon}" FontSize="16" Text="&#xE8A0;" Margin="0,0,8,0" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="MiniActionText" Text="Мини-режим" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="MiniActionText" Text="{DynamicResource UiLabel29}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
               </StackPanel>
             </Button>
-            <Button x:Name="TrayAction" Style="{StaticResource ToolbarAction}" Click="HideToTray" ToolTip="Свернуть в трей" AutomationProperties.Name="Свернуть в трей">
+            <Button x:Name="TrayAction" Style="{StaticResource ToolbarAction}" Click="HideToTray" ToolTip="{DynamicResource UiLabel30}" AutomationProperties.Name="{DynamicResource UiLabel30}">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="TrayActionIcon" Style="{StaticResource Icon}" FontSize="16" Text="&#xE7B8;" Margin="0,0,8,0" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="TrayActionText" Text="В трей" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="TrayActionText" Text="{DynamicResource UiLabel31}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
               </StackPanel>
             </Button>
           </StackPanel>
           <StackPanel x:Name="PageTrail" Orientation="Horizontal" VerticalAlignment="Center" ClipToBounds="True">
-            <TextBlock x:Name="Crumb" Text="Рабочее пространство     /     " Foreground="#AAAAAA"/>
-            <TextBlock x:Name="CurrentPage" Text="Обзор" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Crumb" Text="{DynamicResource UiLabel32}" Foreground="#AAAAAA"/>
+            <TextBlock x:Name="CurrentPage" Text="{DynamicResource UiLabel0}" FontWeight="SemiBold"/>
           </StackPanel>
         </DockPanel>
       </Border>
@@ -447,21 +455,21 @@
         <Border x:Name="ProfileRail" Background="{DynamicResource Side}" BorderThickness="0,0,1,0" BorderBrush="#2E2E2E" Padding="17,15,16,16">
           <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="2,0,2,13">
-              <Button DockPanel.Dock="Right" Style="{StaticResource Tool}" x:Name="Dense" Click="ToggleCompact" AutomationProperties.Name="Компактный список" Content="&#xE8FD;"/>
+              <Button DockPanel.Dock="Right" Style="{StaticResource Tool}" x:Name="Dense" Click="ToggleCompact" AutomationProperties.Name="{DynamicResource UiLabel33}" Content="&#xE8FD;"/>
               <Border DockPanel.Dock="Right" Background="#2E2E2E" CornerRadius="7" VerticalAlignment="Center" Padding="9,2">
                 <TextBlock x:Name="ProfileCount" FontSize="13" FontWeight="SemiBold" Foreground="#CACACA"/>
               </Border>
-              <TextBlock DockPanel.Dock="Right" x:Name="SyncLabel" FontSize="13" VerticalAlignment="Center" Margin="4,2,6,0" ToolTip="Проверка лимитов через API ChatGPT."/>
-              <TextBlock Text="Аккаунты" Style="{StaticResource Heading}" FontSize="18"/>
+              <TextBlock DockPanel.Dock="Right" x:Name="SyncLabel" FontSize="13" VerticalAlignment="Center" Margin="4,2,6,0" ToolTip="{DynamicResource UiLabel34}"/>
+              <TextBlock Text="{DynamicResource UiLabel1}" Style="{StaticResource Heading}" FontSize="18"/>
             </DockPanel>
             <Grid DockPanel.Dock="Top" Margin="1,0,1,11">
-              <TextBox x:Name="Search" FontSize="15" Height="42" Padding="44,6,9,6" Background="#1D1D1D" BorderBrush="#3E3E3E" TextChanged="SearchChanged" AutomationProperties.Name="Поиск по имени или почте"/>
+              <TextBox x:Name="Search" FontSize="15" Height="42" Padding="44,6,9,6" Background="#1D1D1D" BorderBrush="#3E3E3E" TextChanged="SearchChanged" AutomationProperties.Name="{DynamicResource UiLabel35}"/>
               <TextBlock Style="{StaticResource Icon}" Margin="16,0,0,0" Text="&#xE721;" Foreground="#C7C7C7" IsHitTestVisible="False"/>
-              <TextBlock x:Name="SearchHint" Margin="45,0,0,0" Text="Поиск" Foreground="#BABABA" FontSize="15" VerticalAlignment="Center" IsHitTestVisible="False"/>
+              <TextBlock x:Name="SearchHint" Margin="45,0,0,0" Text="{DynamicResource UiLabel21}" Foreground="#BABABA" FontSize="15" VerticalAlignment="Center" IsHitTestVisible="False"/>
             </Grid>
             <DockPanel DockPanel.Dock="Top">
             <Button DockPanel.Dock="Right" Click="GroupClick" x:Name="GroupButton" MinHeight="30" Padding="9,4" Margin="5,0,0,10" Foreground="#D4D4D4" Background="#1D1D1D" BorderBrush="#353535" FontSize="13" MaxWidth="110">
-              <TextBlock x:Name="GroupLabel" Text="Все группы" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="GroupLabel" Text="{DynamicResource UiLabel36}" TextTrimming="CharacterEllipsis"/>
             </Button>
             <Button Click="SortClick" Margin="1,0,1,10" MinHeight="30" Padding="9,4" HorizontalContentAlignment="Stretch" Background="#1D1D1D" BorderBrush="#353535">
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" FontSize="11" Margin="5,0" Text="&#xE70D;"/>
@@ -472,12 +480,12 @@
             </DockPanel>
             <Border DockPanel.Dock="Bottom" Margin="0,10,0,0" BorderThickness="0,1,0,0" BorderBrush="#323232" Padding="0,15,0,0">
              <StackPanel x:Name="AddActions">
-              <ToggleButton x:Name="MoreActions" AutomationProperties.Name="Добавить аккаунт" Cursor="Hand" Foreground="#101010" FontSize="14" FontWeight="SemiBold">
+              <ToggleButton x:Name="MoreActions" AutomationProperties.Name="{DynamicResource UiLabel37}" Cursor="Hand" Foreground="#101010" FontSize="14" FontWeight="SemiBold">
                 <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
                   <Border x:Name="ButtonSurface" CornerRadius="10" Background="{StaticResource Chrome}" Height="40">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                       <TextBlock x:Name="MenuIcon" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,9,0" Text="&#xE710;"/>
-                      <TextBlock x:Name="MenuTitle" VerticalAlignment="Center" Text="Добавить аккаунт"/>
+                      <TextBlock x:Name="MenuTitle" VerticalAlignment="Center" Text="{DynamicResource UiLabel37}"/>
                     </StackPanel>
                   </Border>
                   <ControlTemplate.Triggers>
@@ -492,18 +500,18 @@
                  </Style.Triggers>
               </Style></StackPanel.Style>
               <Button Click="AddByEmail" FontSize="16" Padding="4,6" Background="#272727" BorderBrush="#CCCCCC" Foreground="#CCCCCC" BorderThickness="1.5" Margin="0,0,0,7">
-                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE710;"/><TextBlock Text="Добавить по email"/></StackPanel>
+                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE710;"/><TextBlock Text="{DynamicResource UiLabel38}"/></StackPanel>
               </Button>
-              <Button Click="AddLogin" Style="{StaticResource Bare}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE77B;"/><TextBlock Text="Войти через ChatGPT"/></StackPanel></Button>
-              <Button Click="SaveActive" Style="{StaticResource Bare}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE734;"/><TextBlock Text="Сохранить текущий вход"/></StackPanel></Button>
-              <Button Click="ImportSwitcher" Style="{StaticResource Bare}" ToolTip="Импортировать все аккаунты из файла .cswf"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE8B5;"/><TextBlock Text="Импорт из Codex Switcher"/></StackPanel></Button>
-              <Button Click="ImportFiles" Style="{StaticResource Bare}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE896;"/><TextBlock Text="Импортировать auth.json"/></StackPanel></Button>
+              <Button Click="AddLogin" Style="{StaticResource Bare}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE77B;"/><TextBlock Text="{DynamicResource UiLabel39}"/></StackPanel></Button>
+              <Button Click="SaveActive" Style="{StaticResource Bare}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE734;"/><TextBlock Text="{DynamicResource UiLabel40}"/></StackPanel></Button>
+              <Button Click="ImportSwitcher" Style="{StaticResource Bare}" ToolTip="{DynamicResource UiLabel41}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE8B5;"/><TextBlock Text="{DynamicResource UiLabel42}"/></StackPanel></Button>
+              <Button Click="ImportFiles" Style="{StaticResource Bare}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE896;"/><TextBlock Text="{DynamicResource UiLabel43}"/></StackPanel></Button>
               </StackPanel>
              </StackPanel>
             </Border>
             <Grid>
               <TextBlock x:Name="EmptyList" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="3,12"/>
-              <ListBox Margin="0,0,-4,0" x:Name="ProfileList" PreviewMouseRightButtonUp="RailMenu" Style="{StaticResource RailList}" PreviewMouseLeftButtonDown="PickRow" PreviewMouseMove="DragRow" PreviewMouseLeftButtonUp="DropRow" SizeChanged="ListResized" SelectionChanged="SelectionChanged" BorderThickness="0" Background="Transparent" Foreground="White" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Аккаунты">
+              <ListBox Margin="0,0,-4,0" x:Name="ProfileList" PreviewMouseRightButtonUp="RailMenu" Style="{StaticResource RailList}" PreviewMouseLeftButtonDown="PickRow" PreviewMouseMove="DragRow" PreviewMouseLeftButtonUp="DropRow" SizeChanged="ListResized" SelectionChanged="SelectionChanged" BorderThickness="0" Background="Transparent" Foreground="White" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="{DynamicResource UiLabel1}">
                 <ListBox.ItemTemplate><DataTemplate>
                   <Grid>
                   <Grid x:Name="ThinRow" Visibility="Collapsed" Height="24" ToolTip="{Binding Hint}">
@@ -588,8 +596,8 @@
                     <GradientStop Color="#00FFFFFF" Offset=".37"/><GradientStop Color="#FFFFFFFF" Offset=".65"/>
                   </LinearGradientBrush></local:VaultArt.OpacityMask>
                 </local:VaultArt>
-                <Button Panel.ZIndex="1" x:Name="PinButton" Click="PinClick" ToolTip="Закрепить профиль" AutomationProperties.Name="Закрепить" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,56,0" MinHeight="35" Width="36" Height="36" Padding="0" FontSize="19" Background="#E7242424"/>
-                <Button Panel.ZIndex="1" x:Name="EditButton" ToolTip="Изменить или убрать профиль" AutomationProperties.Name="Изменить профиль" Click="EditProfile" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" MinHeight="35" Width="36" Height="36" Padding="0" Background="#E7242424">
+                <Button Panel.ZIndex="1" x:Name="PinButton" Click="PinClick" ToolTip="{DynamicResource UiLabel44}" AutomationProperties.Name="{DynamicResource UiLabel45}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,56,0" MinHeight="35" Width="36" Height="36" Padding="0" FontSize="19" Background="#E7242424"/>
+                <Button Panel.ZIndex="1" x:Name="EditButton" ToolTip="{DynamicResource UiLabel46}" AutomationProperties.Name="{DynamicResource UiLabel47}" Click="EditProfile" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" MinHeight="35" Width="36" Height="36" Padding="0" Background="#E7242424">
                   <TextBlock Text="&#xE70F;" Style="{StaticResource Icon}" Margin="0"/>
                 </Button>
                 <DockPanel Margin="22,0,20,0" VerticalAlignment="Center" Panel.ZIndex="0">
@@ -597,7 +605,7 @@
                     <Ellipse x:Name="ProfilePortrait" Width="66" Height="66" Stroke="#60FFFFFF"/>
                     <TextBlock x:Name="ProfileInitial" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="26" FontWeight="SemiBold"/>
                   </Grid>
-                  <Button x:Name="SwitchButton" DockPanel.Dock="Right" Style="{StaticResource Silver}" VerticalAlignment="Bottom" Margin="10,0,0,0" Click="SwitchProfile" Content="Переключить" ToolTip="Сохрани работу. Vault закроет Codex и применит выбранный профиль."/>
+                  <Button x:Name="SwitchButton" DockPanel.Dock="Right" Style="{StaticResource Silver}" VerticalAlignment="Bottom" Margin="10,0,0,0" Click="SwitchProfile" Content="{DynamicResource UiLabel48}" ToolTip="{DynamicResource UiLabel49}"/>
                   <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <StackPanel Orientation="Horizontal" Margin="1,0,0,3">
@@ -620,16 +628,16 @@
             </Border>
             <DockPanel Grid.Row="1" Margin="1,21,0,14">
               <Button DockPanel.Dock="Right" x:Name="RefreshButton" Click="CheckLimits" Style="{StaticResource BoardAction}">
-                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="15"/><TextBlock VerticalAlignment="Center" x:Name="RefreshCaption" Text="Обновить"/></StackPanel>
+                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="15"/><TextBlock VerticalAlignment="Center" x:Name="RefreshCaption" Text="{DynamicResource UiLabel23}"/></StackPanel>
               </Button>
-              <Button DockPanel.Dock="Right" x:Name="ShareButton" Click="ShareProfileClick" Style="{StaticResource BoardAction}" Margin="0,0,8,0" ToolTip="Создать приглашение и отправить вход через сервер" AutomationProperties.Name="Поделиться аккаунтом">
-                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72D;" FontSize="15"/><TextBlock VerticalAlignment="Center" x:Name="ShareCaption" Text="Поделиться" Margin="6,0,0,0"/></StackPanel>
+              <Button DockPanel.Dock="Right" x:Name="ShareButton" Click="ShareProfileClick" Style="{StaticResource BoardAction}" Margin="0,0,8,0" ToolTip="{DynamicResource UiLabel50}" AutomationProperties.Name="{DynamicResource UiLabel51}">
+                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72D;" FontSize="15"/><TextBlock VerticalAlignment="Center" x:Name="ShareCaption" Text="{DynamicResource UiLabel6}" Margin="6,0,0,0"/></StackPanel>
               </Button>
-              <Button DockPanel.Dock="Right" x:Name="PingButton" Click="PingProfileClick" Style="{StaticResource BoardAction}" Margin="0,0,8,0" ToolTip="Пинг квоты (Warm-up): минимальный запрос запускает окно 5 часов" AutomationProperties.Name="Пинг квоты">
-                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="14"/><TextBlock x:Name="PingCaption" VerticalAlignment="Center" Text="Пинг" Margin="6,0,0,0"/></StackPanel>
+              <Button DockPanel.Dock="Right" x:Name="PingButton" Click="PingProfileClick" Style="{StaticResource BoardAction}" Margin="0,0,8,0" ToolTip="{DynamicResource UiLabel52}" AutomationProperties.Name="{DynamicResource UiLabel53}">
+                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="14"/><TextBlock x:Name="PingCaption" VerticalAlignment="Center" Text="{DynamicResource UiLabel54}" Margin="6,0,0,0"/></StackPanel>
               </Button>
 
-              <TextBlock Style="{StaticResource Heading}" x:Name="QuotaHeading" Text="Остаток лимитов" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Style="{StaticResource Heading}" x:Name="QuotaHeading" Text="{DynamicResource UiLabel55}" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
             <Grid Grid.Row="2" x:Name="LimitCards">
               <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -669,19 +677,19 @@
             <StackPanel Grid.Row="3">
               <DockPanel Margin="4,12,0,0" TextBlock.Foreground="{StaticResource Muted}">
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE823;" FontSize="16"/>
-                <Button DockPanel.Dock="Right" Content="Диагностика" Click="DiagnosticsClick" MinHeight="26" Padding="9,2" FontSize="12"/>
+                <Button DockPanel.Dock="Right" Content="{DynamicResource UiLabel5}" Click="DiagnosticsClick" MinHeight="26" Padding="9,2" FontSize="12"/>
                 <TextBlock x:Name="QuotaStatus" VerticalAlignment="Center" FontSize="14" TextWrapping="Wrap"/>
               </DockPanel>
               <DockPanel Margin="2,17,0,8">
-                <Button DockPanel.Dock="Right" Content="График  ↗" Click="ChartClick" MinHeight="27" Margin="10,0,0,0" Padding="10,2" FontSize="13" Foreground="{DynamicResource Mint}"/>
-                <TextBlock DockPanel.Dock="Right" Text="Время в окне и лимиты" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
-                <TextBlock Text="Расход лимитов" FontSize="19" FontWeight="SemiBold"/>
+                <Button DockPanel.Dock="Right" Content="{DynamicResource UiLabel56}" Click="ChartClick" MinHeight="27" Margin="10,0,0,0" Padding="10,2" FontSize="13" Foreground="{DynamicResource Mint}"/>
+                <TextBlock DockPanel.Dock="Right" Text="{DynamicResource UiLabel57}" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                <TextBlock Text="{DynamicResource UiLabel58}" FontSize="19" FontWeight="SemiBold"/>
               </DockPanel>
-              <local:FrostPane Style="{StaticResource Panel}" Padding="0,10" ToolTip="Сумма наблюдаемых снижений остатка в процентных пунктах. Учитываются замеры с интервалом до 35 минут. Прочерк — нет замеров.">
+              <local:FrostPane Style="{StaticResource Panel}" Padding="0,10" ToolTip="{DynamicResource UiLabel59}">
                 <UniformGrid Columns="3">
-                  <StackPanel Margin="17,0"><TextBlock Text="Сегодня" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="DayTime" FontSize="17" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="DayUse" FontSize="12" TextWrapping="Wrap" Foreground="#C0CACE"/></StackPanel>
-                  <Border BorderThickness="1,0" BorderBrush="#484848" Padding="17,0"><StackPanel><TextBlock Text="За 7 дней" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="WeekTime" FontSize="17" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="WeekUse" FontSize="12" TextWrapping="Wrap" Foreground="#C0CACE"/></StackPanel></Border>
-                  <StackPanel Margin="17,0"><TextBlock Text="За 30 дней" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="MonthTime" FontSize="17" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="MonthUse" FontSize="12" TextWrapping="Wrap" Foreground="#C0CACE"/></StackPanel>
+                  <StackPanel Margin="17,0"><TextBlock Text="{DynamicResource UiLabel60}" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="DayTime" FontSize="17" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="DayUse" FontSize="12" TextWrapping="Wrap" Foreground="#C0CACE"/></StackPanel>
+                  <Border BorderThickness="1,0" BorderBrush="#484848" Padding="17,0"><StackPanel><TextBlock Text="{DynamicResource UiLabel61}" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="WeekTime" FontSize="17" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="WeekUse" FontSize="12" TextWrapping="Wrap" Foreground="#C0CACE"/></StackPanel></Border>
+                  <StackPanel Margin="17,0"><TextBlock Text="{DynamicResource UiLabel62}" Foreground="{StaticResource Muted}" FontSize="13"/><TextBlock x:Name="MonthTime" FontSize="17" FontWeight="SemiBold" Margin="0,3"/><TextBlock x:Name="MonthUse" FontSize="12" TextWrapping="Wrap" Foreground="#C0CACE"/></StackPanel>
                 </UniformGrid>
               </local:FrostPane>
             </StackPanel>
@@ -689,9 +697,9 @@
               <local:FrostPane x:Name="UsagePreview" Style="{StaticResource Panel}" Padding="20,16" Margin="0,14,0,0" Visibility="Collapsed">
                 <StackPanel>
                   <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource BoardAction}" Padding="13,0" Click="ActivityClick" Content="К активности  ↗"/>
-                    <Button DockPanel.Dock="Right" x:Name="ProfileUnit" Click="ToggleUnit" Margin="4,0,8,0" Padding="10,4" MinHeight="28" Content="Время"/>
-                    <TextBlock x:Name="ProfileLegend" Text="Расход за 7 дней" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BoardAction}" Padding="13,0" Click="ActivityClick" Content="{DynamicResource UiLabel63}"/>
+                    <Button DockPanel.Dock="Right" x:Name="ProfileUnit" Click="ToggleUnit" Margin="4,0,8,0" Padding="10,4" MinHeight="28" Content="{DynamicResource UiLabel64}"/>
+                    <TextBlock x:Name="ProfileLegend" Text="{DynamicResource UiLabel65}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                   </DockPanel>
                   <Grid Height="134" Margin="0,14,0,0">
                     <UniformGrid Rows="4" Margin="0,19,0,22" IsHitTestVisible="False">
@@ -701,26 +709,26 @@
                       <Border BorderBrush="#363636" BorderThickness="0,1,0,1"/>
                     </UniformGrid>
                     <UniformGrid x:Name="ProfileGraph" Rows="1"/>
-                    <TextBlock x:Name="ProfileGraphEmpty" Text="График появится после двух замеров" Foreground="{StaticResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="ProfileGraphEmpty" Text="{DynamicResource UiLabel66}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                   </Grid>
                 </StackPanel>
               </local:FrostPane>
-              <TextBlock Text="Переключение" Style="{StaticResource Heading}" Margin="2,17,0,9"/>
+              <TextBlock Text="{DynamicResource UiLabel67}" Style="{StaticResource Heading}" Margin="2,17,0,9"/>
             </StackPanel>
             <local:FrostPane Grid.Row="5" Style="{StaticResource Panel}" Padding="13,0">
               <Grid>
                 <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="1"/><RowDefinition/></Grid.RowDefinitions>
                 <DockPanel Margin="13,0,7,0">
-                  <CheckBox x:Name="Reopen" Click="SaveReopen" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="True" VerticalAlignment="Center" AutomationProperties.Name="Открывать Codex после переключения"/>
+                  <CheckBox x:Name="Reopen" Click="SaveReopen" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="True" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource UiLabel68}"/>
                   <TextBlock Style="{StaticResource Icon}" Text="&#xE737;" FontSize="20" Margin="0,0,21,0"/>
-                  <TextBlock Text="Открывать Codex после переключения" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="16"/>
+                  <TextBlock Text="{DynamicResource UiLabel68}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="16"/>
                 </DockPanel>
                 <Border Grid.Row="1" Background="#262626" Margin="12,0,7,0"/>
                 <Button x:Name="RestoreButton" Grid.Row="2" Click="RestoreLogin" Style="{StaticResource Bare}" Padding="12,4,8,4" Margin="0,2">
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE76C;" Margin="0" FontSize="15"/>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE81C;" FontSize="20" Margin="0,0,21,0"/>
-                    <TextBlock Text="Вернуть прошлый вход"/>
+                    <TextBlock Text="{DynamicResource UiLabel69}"/>
                   </DockPanel>
                 </Button>
               </Grid>
@@ -732,7 +740,7 @@
             <Grid x:Name="Spotlight" Height="246">
               <Grid.ColumnDefinitions><ColumnDefinition Width="53*"/><ColumnDefinition Width="47*"/></Grid.ColumnDefinitions>
               <StackPanel VerticalAlignment="Center" Margin="3,0,15,0">
-                <TextBlock x:Name="HeroLabel" Text="РЕКОМЕНДАЦИЯ   VAULT" Foreground="{DynamicResource Mint}" FontWeight="SemiBold" FontSize="12"/>
+                <TextBlock x:Name="HeroLabel" Text="{DynamicResource UiLabel70}" Foreground="{DynamicResource Mint}" FontWeight="SemiBold" FontSize="12"/>
                 <TextBlock x:Name="Suggestion" SizeChanged="FitSuggestion" FontSize="56" FontWeight="Bold" TextTrimming="CharacterEllipsis" Margin="-2,4,0,0"/>
                 <TextBlock x:Name="SuggestionNote" Foreground="{StaticResource Muted}" FontSize="14" TextTrimming="CharacterEllipsis" Margin="0,6,0,20"/>
                 <Button Style="{StaticResource Silver}" x:Name="SuggestionButton" Click="SelectSuggested" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text,ElementName=SuggestionLabel}">
@@ -748,21 +756,25 @@
               </UniformGrid>
             </Grid>
             <UniformGrid x:Name="Counts" Columns="4" Margin="-6,0,-6,0"/>
+            <Grid x:Name="PinnedDeck"/>
             <DockPanel Margin="0,22,0,13">
-              <Button x:Name="AddAction" AutomationProperties.Name="Добавить аккаунт" DockPanel.Dock="Right" Style="{StaticResource Silver}" Click="AddFromBoard" Margin="10,0,0,0" IsEnabled="{Binding IsEnabled,ElementName=AddActions}">
-                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" FontSize="14" Margin="0,0,9,0" Text="&#xE710;"/><TextBlock Text="Добавить аккаунт" VerticalAlignment="Center"/></StackPanel>
+              <Button x:Name="AddAction" AutomationProperties.Name="{DynamicResource UiLabel37}" DockPanel.Dock="Right" Style="{StaticResource Silver}" Click="AddFromBoard" Margin="10,0,0,0" IsEnabled="{Binding IsEnabled,ElementName=AddActions}">
+                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" FontSize="14" Margin="0,0,9,0" Text="&#xE710;"/><TextBlock Text="{DynamicResource UiLabel37}" VerticalAlignment="Center"/></StackPanel>
               </Button>
               <Button x:Name="SortAction" DockPanel.Dock="Right" Style="{StaticResource BoardAction}" Click="SortClick" Padding="14,0" AutomationProperties.Name="{Binding Text,ElementName=SortTitle}">
                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" FontSize="14" Margin="0,0,9,0" Text="&#xE8CB;"/><TextBlock x:Name="OrderLabel" Text="{Binding Text,ElementName=SortTitle}" VerticalAlignment="Center"/><TextBlock Style="{StaticResource Icon}" Margin="11,0,0,0" FontSize="10" Text="&#xE70D;"/></StackPanel>
               </Button>
-              <Button DockPanel.Dock="Right" x:Name="FilterReset" Padding="11,0" ToolTip="Сбросить поиск и группу" Style="{StaticResource BoardAction}" Click="ClearFilter" Margin="0,0,8,0" Content="Сбросить" Visibility="Collapsed"/>
+              <Button x:Name="DeckButton" DockPanel.Dock="Right" Click="EditDeck" Margin="0,0,8,0" Style="{StaticResource BoardAction}" Padding="12,0" ToolTip="{DynamicResource UiLabel71}" AutomationProperties.Name="{DynamicResource UiLabel71}">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xECAA;" Margin="0"/>
+              </Button>
+              <Button DockPanel.Dock="Right" x:Name="FilterReset" Padding="11,0" ToolTip="{DynamicResource UiLabel72}" Style="{StaticResource BoardAction}" Click="ClearFilter" Margin="0,0,8,0" Content="{DynamicResource UiLabel73}" Visibility="Collapsed"/>
               <StackPanel x:Name="AccountHeading" HorizontalAlignment="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="Аккаунты" FontSize="23" FontWeight="SemiBold"/>
+                <TextBlock Text="{DynamicResource UiLabel1}" FontSize="23" FontWeight="SemiBold"/>
                 <Border Style="{StaticResource Chip}" Padding="8,2" BorderBrush="#353535" Background="#141414" CornerRadius="8"><TextBlock x:Name="VisibleTotal" FontSize="13"/></Border>
               </StackPanel>
             </DockPanel>
             <DockPanel x:Name="TableTools" Margin="0,0,0,10" LastChildFill="False" Visibility="Collapsed">
-              <Button x:Name="ReviewMissing" Click="UpdateMissing" DockPanel.Dock="Left" Content="Обновить недоступные" Style="{StaticResource BoardAction}" Padding="12,0" MinHeight="32" Height="32"/>
+              <Button x:Name="ReviewMissing" Click="UpdateMissing" DockPanel.Dock="Left" Content="{DynamicResource UiLabel74}" Style="{StaticResource BoardAction}" Padding="12,0" MinHeight="32" Height="32"/>
               <Button x:Name="TableDensity" Click="ToggleCompact" DockPanel.Dock="Right" Style="{StaticResource BoardAction}" Padding="12,0" MinHeight="32" Height="32"/>
               <Button x:Name="TableGroups" Click="ToggleGroups" DockPanel.Dock="Right" Style="{StaticResource BoardAction}" Padding="12,0" Margin="0,0,6,0" MinHeight="32" Height="32"/>
             </DockPanel>
@@ -771,19 +783,18 @@
               <TextBlock x:Name="OverviewDate" DockPanel.Dock="Right" FontSize="12" Foreground="{StaticResource Muted}"/>
               <TextBlock x:Name="NextReset" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" FontSize="12"/>
             </DockPanel>
-            <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="ScheduleColumn" Width="0"/></Grid.ColumnDefinitions>
+            <Grid x:Name="Deck">
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <local:FrostPane Style="{StaticResource Panel}" Padding="18,13" VerticalAlignment="Top">
+            <local:FrostPane x:Name="UsageCard" Style="{StaticResource Panel}" Padding="18,13" VerticalAlignment="Top">
               <StackPanel>
                 <DockPanel>
-                  <Button x:Name="OpenSelected" DockPanel.Dock="Right" Click="GoProfile" MinHeight="27" Padding="10,3" Margin="8,0,0,0" Content="К профилю ↗" ToolTip="Открыть выбранный профиль"/>
-                  <Button x:Name="DaysButton" DockPanel.Dock="Right" Click="SwitchDays" MinHeight="27" Padding="10,3" Content="7 дней ▾"/>
+                  <Button x:Name="OpenSelected" DockPanel.Dock="Right" Click="GoProfile" MinHeight="27" Padding="10,3" Margin="8,0,0,0" Content="{DynamicResource UiLabel75}" ToolTip="{DynamicResource UiLabel76}"/>
+                  <Button x:Name="DaysButton" DockPanel.Dock="Right" Click="SwitchDays" MinHeight="27" Padding="10,3" Content="{DynamicResource UiLabel77}"/>
                   <TextBlock x:Name="ChartTime" DockPanel.Dock="Right" FontSize="13" Foreground="{DynamicResource Mint}" Margin="6,0,12,0" VerticalAlignment="Center"/>
                   <TextBlock x:Name="ChartTitle" FontSize="17" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
                 <DockPanel Margin="0,5,0,0">
-                  <Button x:Name="OverviewUnit" DockPanel.Dock="Right" Click="ToggleUnit" Padding="10,2" MinHeight="26" Content="Время"/>
+                  <Button x:Name="OverviewUnit" DockPanel.Dock="Right" Click="ToggleUnit" Padding="10,2" MinHeight="26" Content="{DynamicResource UiLabel64}"/>
                   <TextBlock x:Name="UnitLegend" VerticalAlignment="Center" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" FontSize="13"/>
                 </DockPanel>
                 <Grid Margin="0,8,0,0" Height="123">
@@ -794,14 +805,14 @@
                     <Border BorderBrush="#664F4F4F" BorderThickness="0,1,0,1"/>
                   </UniformGrid>
                   <UniformGrid x:Name="ChartArea" Rows="1"/>
-                  <TextBlock x:Name="ChartEmpty" Text="График появится после двух замеров" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+                  <TextBlock x:Name="ChartEmpty" Text="{DynamicResource UiLabel66}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
                 </Grid>
               </StackPanel>
             </local:FrostPane>
             <StackPanel x:Name="ScheduleSection" Grid.Row="1">
             <DockPanel Margin="1,0,0,12">
-               <Button DockPanel.Dock="Right" Click="ShowHistory" Content="История переключений" MinHeight="30" Padding="10,3" FontSize="13"/>
-               <TextBlock Text="Ближайшие сбросы" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold"/>
+               <Button DockPanel.Dock="Right" Click="ShowHistory" Content="{DynamicResource UiLabel78}" MinHeight="30" Padding="10,3" FontSize="13"/>
+               <TextBlock Text="{DynamicResource UiLabel79}" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold"/>
             </DockPanel>
             <local:FrostPane Style="{StaticResource Panel}" Padding="18,5">
               <StackPanel x:Name="ResetSchedule"/>
@@ -816,15 +827,15 @@
       </Grid>
       <Border Grid.Column="1" Grid.Row="1" x:Name="Notice" Background="#FB191E22" CornerRadius="12" BorderBrush="{StaticResource Glint}" BorderThickness="1" Margin="14" MaxWidth="670" HorizontalAlignment="Right" VerticalAlignment="Bottom" Padding="15,9" Visibility="Collapsed">
         <DockPanel>
-          <Button DockPanel.Dock="Right" x:Name="CancelOperation" Click="CancelClick" Content="Отменить" Visibility="Collapsed" MinHeight="28" Padding="12,3"/>
-          <Button DockPanel.Dock="Right" x:Name="Dismiss" Click="DismissClick" Style="{StaticResource Bare}" Content="Закрыть" MinHeight="28" Padding="10,2" FontSize="14"/>
+          <Button DockPanel.Dock="Right" x:Name="CancelOperation" Click="CancelClick" Content="{DynamicResource UiLabel80}" Visibility="Collapsed" MinHeight="28" Padding="12,3"/>
+          <Button DockPanel.Dock="Right" x:Name="Dismiss" Click="DismissClick" Style="{StaticResource Bare}" Content="{DynamicResource UiLabel17}" MinHeight="28" Padding="10,2" FontSize="14"/>
           <TextBlock x:Name="Status" Margin="0,0,14,0" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
         </DockPanel>
       </Border>
     </Grid>
     <Border x:Name="Flash" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="24" Padding="16,11" MaxWidth="490" Background="#FB172824" BorderBrush="#5056D1B4" BorderThickness="1" CornerRadius="12" Visibility="Collapsed">
         <StackPanel Orientation="Horizontal"><TextBlock x:Name="FlashText" MaxWidth="318" TextWrapping="Wrap" Foreground="#E4FFFA" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
-        <Button x:Name="UndoAction" Click="UndoToast" Content="Отменить" Margin="14,0,0,0" FontSize="13" MinHeight="30" Padding="10,4"/></StackPanel>
+        <Button x:Name="UndoAction" Click="UndoToast" Content="{DynamicResource UiLabel80}" Margin="14,0,0,0" FontSize="13" MinHeight="30" Padding="10,4"/></StackPanel>
     </Border>
     <Grid x:Name="Overlay" Visibility="Collapsed" Background="#97020406" MouseLeftButtonDown="ShadeDown" KeyboardNavigation.TabNavigation="Cycle">
         <Border x:Name="Sheet" CornerRadius="17" BorderThickness="1" BorderBrush="{StaticResource Glint}" Padding="21" Margin="14" Background="#FA161A1D" />
@@ -836,7 +847,7 @@
         <local:VaultArt Mark="True" Height="64" Width="64"/>
         <TextBlock Text="Codex Vault" FontWeight="Bold" FontSize="26" Margin="0,16,0,12" HorizontalAlignment="Center"/>
         <TextBlock x:Name="LockHint" Foreground="{StaticResource Muted}" Margin="0,0,0,18" HorizontalAlignment="Center"/>
-        <Button Click="UnlockClick" Style="{StaticResource Primary}" Content="Разблокировать через Windows Hello"/>
+        <Button Click="UnlockClick" Style="{StaticResource Primary}" Content="{DynamicResource UiLabel81}"/>
       </StackPanel>
     </Border>
     </Grid>

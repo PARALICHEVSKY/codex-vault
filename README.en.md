@@ -5,9 +5,20 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.11.6** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
+**2.12.1** · Windows x64 · C# / WPF · .NET 10 · Russian · English (beta)
 
 Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
+
+## What's new in 2.12.1
+
+Vault Island is the new default widget. Drag its logo or percentages to move it. Vault remembers the monitor and position across restarts. An existing Card preference is preserved.
+
+- Reorder, resize, hide or pin overview cards.
+- Choose from 11 palettes and 6 built-in backgrounds, use a local GIF or video, and import or export themes.
+- Change the main window scale, customize shortcuts or enable the English interface (beta).
+- Export a 1920×1080 demo screenshot with fictional profiles from Settings → About.
+
+![Vault Island, compact and expanded](docs/vault-island.png)
 
 ## What's new in 2.11.6
 

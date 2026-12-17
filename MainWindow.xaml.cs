@@ -31,7 +31,7 @@ public sealed partial class MainWindow : Window
         this.preview = preview;
         options=preview ? new Options {Overview=false} : Options.Read();
         if (!Enum.IsDefined(options.Sort)) options.Sort=SortMode.Active;
-        ApplyOpenAiProxy();
+        if(!preview)ApplyOpenAiProxy();
         InitializeComponent();
         options.Notices??=[]; options.ContactLabels??=[];
         if(options.AlertThreshold is not (5 or 10 or 20))options.AlertThreshold=10;
@@ -39,7 +39,10 @@ public sealed partial class MainWindow : Window
         options.QuietFrom=Math.Clamp(options.QuietFrom,0,23);options.QuietUntil=Math.Clamp(options.QuietUntil,0,23);
         night.Minutes=options.NightMinutes is >=0 and <=59999999?options.NightMinutes:480;
         PaintBell();
-        SetupInteraction();
+        gifClock.Tick+=(_,_)=>{try{FrameAdvance();}catch(Exception){MediaError();}};
+        Film.MediaFailed+=(_,_)=>MediaError();
+        Film.MediaEnded+=(_,_)=>{if(motionPath!=null){Film.Position=TimeSpan.Zero;MediaBackdrop();}};
+        SetupInteraction();SetupShell();
         schedule.SetMinutes(options.Minutes);
         options.Minutes=(int)schedule.Interval.TotalMinutes;
         ApplyTheme();
@@ -47,7 +50,7 @@ public sealed partial class MainWindow : Window
         StateChanged+=(_,_)=>{if(IsLoaded && WindowState!=WindowState.Minimized) QueueRender();};
         SizeChanged+=(_,e)=>{
             if(!IsLoaded)return;
-            ResizeBoard();
+            FitScale();ResizeBoard();
             if(page==0 && options.Overview && !mini &&
                 ((e.PreviousSize.Width<1140)!=(e.NewSize.Width<1140) ||
                  (e.PreviousSize.Height<750)!=(e.NewSize.Height<750))) QueueRender();
@@ -57,7 +60,7 @@ public sealed partial class MainWindow : Window
             {
                 lastActivity=null;QueueRender();
             }
-            ProfilePortrait.Visibility=Selected==null || ActualWidth<1040?Visibility.Collapsed:Visibility.Visible;
+            ProfilePortrait.Visibility=Selected==null || EffectiveWidth<1040?Visibility.Collapsed:Visibility.Visible;
         };
         if(options.Hello) Lock();
         Reopen.IsChecked=options.Reopen;
@@ -71,7 +74,7 @@ public sealed partial class MainWindow : Window
         }
         Loaded += (_, _) =>
         {
-            Refresh();
+            FitScale();Refresh();
             ShowView();
             if (!preview)
             {
@@ -82,12 +85,12 @@ public sealed partial class MainWindow : Window
                 activeMonitor.Start();
                 StartDesktopFeatures();CheckIntegrity();
                 StartMonitor();
-                StartStartupUpdateCheck();
+                StartStartupUpdateCheck();StartShell();
             }
         };
         Closed += (_, _) =>
         {
-            CleanInteraction();
+            StopShell();StopMedia();CleanInteraction();
             StopDesktopFeatures();FlushTime();
             quotaTimer.Stop();
             activeMonitor?.Stop();
@@ -147,7 +150,7 @@ public sealed partial class MainWindow : Window
             SearchHint.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             if(options.Private || (group!=null && !store.Data.Profiles.Any(p=>(p.Info?.Group??"")==group)))group=null;
             GroupButton.Visibility=options.Private?Visibility.Collapsed:Visibility.Visible;
-            GroupLabel.Text=group==null?"Все группы":group==""?"Без группы":group;
+            GroupLabel.Text=group==null?T("Все группы"):group==""?T("Без группы"):group;
             var filtered=store.Data.Profiles.Where(p => (group==null || (p.Info?.Group??"")==group) &&
                 (NameFor(p).Contains(query,StringComparison.OrdinalIgnoreCase) ||
                 (!options.Private && p.Identity.Email.Contains(query,StringComparison.OrdinalIgnoreCase))));
@@ -168,6 +171,7 @@ public sealed partial class MainWindow : Window
         UpdateDetail();
     }
 
+    private string? portraitId;
     private void UpdateDetail()
     {
         if (ActiveBadge is null) return;
@@ -181,12 +185,17 @@ public sealed partial class MainWindow : Window
         var identity = active ? displayedIdentity : item?.Identity;
         ActiveBadge.Text = active ? (item?.Share?.Incoming == true ? "Общий доступ · активен в Codex" : "Активен в Codex") :
             item != null ? (item.Share?.Incoming == true ? "Общий доступ · " + (options.Private ? "участник" : item.Share.OwnerName ?? "владелец") : "Сохранённый аккаунт") : "Нет активного входа";
+        ActiveBadge.Text=T(ActiveBadge.Text);
         ActiveDot.Fill = active ? new SolidColorBrush(Color.FromRgb(65,231,178)) : Brushes.SlateGray;
         DetailName.Text = item!=null ? NameFor(item) : (active ? "Аккаунт ChatGPT" : "Добавь аккаунт");
         DetailName.ToolTip = DetailName.Text;
         ProfileInitial.Text=item==null?"":options.Private?$"{store.Data.Profiles.IndexOf(item)+1:00}":item.Info?.Portrait==null && item.Info?.Scene==null?InitialFor(NameFor(item)):"";
+        if(portraitId!=item?.Identity.Id && Motion && !locked && DetailsView.IsVisible){
+            Fade(DetailName);Fade(ActiveEmail);Fade(ProfilePortrait);Fade(ProfileInitial);
+        }
+        portraitId=item?.Identity.Id;
         ProfilePortrait.Fill=item==null?null:ChromeAvatar(item,store.Data.Profiles.IndexOf(item),options.Private);
-        ProfilePortrait.Visibility=item==null || ActualWidth<1040 ?Visibility.Collapsed:Visibility.Visible;
+        ProfilePortrait.Visibility=item==null || EffectiveWidth<1040 ?Visibility.Collapsed:Visibility.Visible;
         ActivePlan.Text = identity?.Plan.ToUpperInvariant() ?? "";
         PlanBorder.Visibility = ActivePlan.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ActiveEmail.Text = options.Private && identity != null ? "Почта скрыта" : identity?.Email is { Length: >0 } email ? email : identity != null ?
@@ -265,12 +274,12 @@ public sealed partial class MainWindow : Window
         DetailName.FontSize=Math.Clamp(Math.Floor(max*room/Math.Max(text.Width,1)),17,max);
     }
 
-    private static void SetQuota(TextBlock label, TextBlock title, Meter meter, TextBlock reset, QuotaWindow? window, string name)
+    private void SetQuota(TextBlock label, TextBlock title, Meter meter, TextBlock reset, QuotaWindow? window, string name)
     {
-        title.Text = window?.Name ?? name;
-        meter.Update(window?.Remaining);
+        title.Text = T(window?.Name ?? name);
+        meter.DisplayLabel=label;meter.Update(window?.Remaining);
         label.Text = window == null ? "—" : $"{window.Remaining:0}%";
-        reset.Text = window?.Reset is {} time ? Metrics.Countdown(time,DateTimeOffset.Now)+"\n" + time.ToLocalTime().ToString("d MMM, HH:mm", CultureInfo.GetCultureInfo("ru-RU")).Replace(".,",",")
+        reset.Text = window?.Reset is {} time ? UiCountdown(time,DateTimeOffset.Now)+"\n" + time.ToLocalTime().ToString("d MMM, HH:mm", options.English?CultureInfo.InvariantCulture:CultureInfo.GetCultureInfo("ru-RU")).Replace(".,",",")
             : window == null ? "Нет данных" : "Сброс\nне указан";
     }
 

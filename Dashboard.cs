@@ -22,6 +22,22 @@ internal sealed class Options
     public List<VaultNotice> Notices {get;set;} = [];
     public List<string> ContactLabels {get;set;} = [];
     public bool Frost {get;set;}=true;
+    public int Atmosphere {get;set;}
+    public int SceneLight {get;set;}=92;
+    public int Saturation {get;set;}=100;
+    public int FlowSpeed {get;set;}=100;
+    public string? MotionFile {get;set;}
+    public bool Island {get;set;}=true;
+    public string? IslandMonitor {get;set;}
+    public double IslandX {get;set;}=.5;
+    public double IslandY {get;set;}=.5;
+    public int IslandDock {get;set;}
+    public int UiScale {get;set;}=100;
+    public bool English {get;set;}
+    public bool GlobalCommands {get;set;}
+    public string KeyMap {get;set;}="FDAKWPRILM";
+    public string? LastWelcome {get;set;}
+    public List<DeckItem>? BoardLayout {get;set;}
     public bool Ribbon {get;set;}=true;
     public bool Drift {get;set;}
     public int Density {get;set;}=84;

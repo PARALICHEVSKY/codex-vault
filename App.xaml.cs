@@ -100,12 +100,12 @@ public sealed partial class App : Application
             File.WriteAllText(dummy.Exe,"test file");
             try {using var invalid=dummy.Verified();throw new Exception("changed release accepted");}
             catch(InvalidDataException){}
-            if(new DirectoryInfo(AppContext.BaseDirectory) is {Name:"2.11.6",Parent:{} parent} && File.Exists(Path.Combine(parent.FullName,"2.11.5","CodexAccounts.exe")))
+            if(new DirectoryInfo(AppContext.BaseDirectory) is {Name:"2.12.1",Parent:{} parent} && File.Exists(Path.Combine(parent.FullName,"2.12.0","CodexAccounts.exe")))
             {
                 var releases=LocalRelease.Find(parent.FullName).ToList();
                 using var current=releases.Single(x=>x.Number==LocalRelease.Current).Verified();
-                using var prior=releases.Single(x=>x.Number==new Version(2,11,5)).Verified();
-                File.WriteAllText(Path.Combine(output,"releases.txt"),"PASS 2.11.5 / 2.11.6 file versions, paths and SHA-256");
+                using var prior=releases.Single(x=>x.Number==new Version(2,12,0)).Verified();
+                File.WriteAllText(Path.Combine(output,"releases.txt"),"PASS 2.12.0 / 2.12.1 file versions, paths and SHA-256");
             }
             using var eventJson=JsonDocument.Parse("""{"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":18,"windowDurationMins":300}}}}""");
             Need(CodexClient.TryLimitEvent(eventJson.RootElement,out var eventBody) && CodexClient.ParseLimits(eventBody).First?.Remaining==82,"official limit event");
@@ -278,7 +278,7 @@ public sealed partial class App : Application
         }
     }
 
-    private static void SavePreview(FrameworkElement content, string dest)
+    internal static void SavePreview(FrameworkElement content, string dest)
     {
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(content.ActualWidth), (int)Math.Ceiling(content.ActualHeight),
             96, 96, PixelFormats.Pbgra32);
@@ -297,7 +297,7 @@ public sealed partial class App : Application
         enc.Save(output);
     }
 
-    private static byte[] Example(string id, string email, string plan, string refresh = "synthetic")
+    internal static byte[] Example(string id, string email, string plan, string refresh = "synthetic")
     {
         var body = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object>
         {

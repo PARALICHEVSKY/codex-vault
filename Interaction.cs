@@ -9,31 +9,6 @@ using System.Windows.Threading;
 using System.Windows.Automation;
 namespace CodexAccounts;
 
-public sealed class OrbitSilk: FrameworkElement
-{
-    protected override void OnRender(DrawingContext dc)
-    {
-        if(ActualWidth<2||ActualHeight<2)return;
-        dc.PushTransform(new ScaleTransform(ActualWidth/1440,ActualHeight/920));
-        var halo=new RadialGradientBrush(VaultArt.Ink("57266F63"),VaultArt.Ink("00152524"));
-        dc.DrawEllipse(halo,null,new Point(925,252),698,576);
-        for(int i=0;i<80;i++)
-        {
-            double t=i/79d;
-            var curve=new StreamGeometry();
-            using(var g=curve.Open()){
-                g.BeginFigure(new Point(260,450-203*t),false,false);
-                g.BezierTo(new(475,468-290*t),new(555,151+397*t),new(765,146+128*t),true,false);
-                g.BezierTo(new(975,141-141*t),new(1060,533-736*t),new(1500,45+254*t),true,false);
-            }
-            var paint=VaultArt.Blend(0,"002B6059","5B49CDA7","FF7DFADB","663BC9AD","000BD6BB");
-            paint.Opacity=.085+.46*Math.Pow(1-t,3);
-            dc.DrawGeometry(null,new Pen(paint,1),curve);
-        }
-        dc.Pop();
-    }
-}
-
 public sealed partial class MainWindow
 {
     private bool exerciseMotion;
@@ -66,13 +41,17 @@ public sealed partial class MainWindow
     private void CleanInteraction(){HideBanner();ClosePopup();SetSpin(false);Silk.RenderTransform=Transform.Identity;}
     private void ApplyMaterial()
     {
+        var tint=((SolidColorBrush)Accent).Color;
+        Resources["Glint"]=new LinearGradientBrush(Color.FromArgb(98,tint.R,tint.G,tint.B),Color.FromArgb(27,255,255,255),64){
+            GradientStops={new GradientStop(Color.FromArgb(31,255,255,255),.38),new GradientStop(Color.FromArgb(18,tint.R,tint.G,tint.B),.82)}};
         if(options.Frost){
             byte alpha=(byte)(Math.Clamp(options.Density,60,98)*2.55);
             foreach(string k in new[]{"PanelFill","Side","Plate"}){
                 Color c=((SolidColorBrush)FindResource(k)).Color;
                 c.A=k=="Side"?(byte)Math.Min(252,alpha+21):alpha;Resources[k]=new SolidColorBrush(c);
             }
-            var glass=VaultArt.Blend(.38,"262D30","171D21","101519");
+            var hex=Skins[options.CustomPalette?options.Theme:0].Split();
+            var glass=VaultArt.Blend(.38,hex[3],hex[4],hex[5]);
             glass.Opacity=alpha/255d;
             Resources["Glass"]=glass;
         }
@@ -85,14 +64,16 @@ public sealed partial class MainWindow
     }
     private void RefreshSilk()
     {
-        bool on=options.Ribbon && Backdrop.Source==null && !locked && !mini;
+        bool playing=MediaBackdrop();
+        bool on=options.Ribbon && Backdrop.Source==null && !playing && !locked && !mini;
+        Silk.Set(options.Atmosphere,((SolidColorBrush)Accent).Color,options.Saturation,options.SceneLight,options.FlowSpeed);
         Silk.Visibility=on?Visibility.Visible:Visibility.Collapsed;
         bool move=on && IsVisible && WindowState!=WindowState.Minimized && Motion && options.Drift && RenderCapability.Tier>0;
         if(!move){Silk.RenderTransform=Transform.Identity;Silk.CacheMode=null;return;}
         if(Silk.RenderTransform is TranslateTransform {HasAnimatedProperties:true})return;
         Silk.CacheMode=new BitmapCache();
         var shift=new TranslateTransform();Silk.RenderTransform=shift;
-        var glide=new DoubleAnimation(-31*Strength,31*Strength,TimeSpan.FromSeconds(17)){
+        var glide=new DoubleAnimation(-31*Strength,31*Strength,TimeSpan.FromSeconds(17d*100/Math.Clamp(options.FlowSpeed,25,200))){
             AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}};
         Timeline.SetDesiredFrameRate(glide,24);
         shift.BeginAnimation(TranslateTransform.XProperty,glide);
@@ -222,7 +203,7 @@ public sealed partial class MainWindow
     private void Banner(string text,Action? undo=null)
     {
         HideBanner();if(locked||mini||!options.Banners)return;
-        FlashText.Text=text;undoNotification=undo;UndoAction.Visibility=undo==null?Visibility.Collapsed:Visibility.Visible;
+        FlashText.Text="✓   "+text;undoNotification=undo;UndoAction.Visibility=undo==null?Visibility.Collapsed:Visibility.Visible;
         Flash.Visibility=Visibility.Visible;Fade(Flash);
         if(!preview)bannerClock.Start();
     }
@@ -242,12 +223,12 @@ public sealed partial class MainWindow
             var toggle=new CheckBox{Style=(Style)FindResource("Switch"),IsChecked=value};
             AutomationProperties.SetName(toggle,name);
             toggle.Click+=(_,_)=>{apply(toggle.IsChecked==true);ApplyTheme();SaveOptions();};
-            DockPanel.SetDock(toggle,Dock.Right);row.Children.Add(toggle);row.Children.Add(Caption(name));panel.Children.Add(row);
+            DockPanel.SetDock(toggle,Dock.Right);row.Children.Add(toggle);row.Children.Add(Caption(T(name)));panel.Children.Add(row);
         }
         Toggle("Полупрозрачные панели",options.Frost,v=>options.Frost=v);
         RangeRow(panel,"Плотность панелей",60,98,options.Density," %",v=>{options.Density=v;ApplyMaterial();});
-        Toggle("Фон «Орбита»",options.Ribbon,v=>options.Ribbon=v);
-        Toggle("Медленное движение волн",options.Drift,v=>options.Drift=v);
+        Toggle("Встроенный фон",options.Ribbon,v=>options.Ribbon=v);
+        Toggle("Движение фона",options.Drift,v=>options.Drift=v);
         Note(panel,"Своё изображение заменяет волны. Движение фона требует аппаратного ускорения.");
         panel=GroupPanel(effects,"Отклик");
         Toggle("Плавные переходы",options.Motion,v=>options.Motion=v);

@@ -120,15 +120,20 @@ public sealed partial class MainWindow
         var soon=known.Select(p=>NextWindow(p,now)).Min();
         SummaryCard("Доступно",ready.ToString(),"\uE73E");
         SummaryCard("Недоступно",(list.Count-ready-zero).ToString(),"\uE823");
-        SummaryCard(ActualWidth<1140?"Исчерпано":"Лимит исчерпан",zero.ToString(),"\uE9D2");
+        SummaryCard(EffectiveWidth<1140?"Исчерпано":"Лимит исчерпан",zero.ToString(),"\uE9D2");
         SummaryCard("Ближайший сброс",soon?.LocalDateTime.ToString("HH:mm")??"—","\uE787",soon?.LocalDateTime.ToString("dd.MM.yyyy HH:mm"));
         NextReset.Text=known.Count==0?"Пока нет свежих замеров":
             $"Последний замер в {known.Max(x=>x.Quotas!.Checked).LocalDateTime:HH:mm}   ·   Всего профилей — {list.Count}";
+        if(options.English){
+            OverviewDate.Text=now.ToString("MMMM d, dddd",System.Globalization.CultureInfo.InvariantCulture);
+            NextReset.Text=known.Count==0?"No recent readings":$"Last check at {known.Max(x=>x.Quotas!.Checked).LocalDateTime:HH:mm}   ·   Profiles — {list.Count}";
+        }
         ShowSuggestion(list);
         BuildTable(boardFilter==0?list:list.Where(p=>Category(p)==boardFilter).ToList(),Suggested(list));
         OpenSelected.IsEnabled=Selected!=null;
         RenderGraph(Selected);
         RenderSchedule(known,now);
+        ArrangeDeck(EffectiveWidth>=1640);
     }
 
     private void RenderSchedule(IEnumerable<Profile> profiles, DateTimeOffset now)
@@ -145,7 +150,7 @@ public sealed partial class MainWindow
             var first=slot.First();
             var local=first.Time.LocalDateTime;
             var day=(local.Date-now.LocalDateTime.Date).Days switch {
-                0=>"Сегодня",1=>"Завтра",_=>local.ToString("d MMM",Russian).TrimEnd('.')
+                0=>"Сегодня",1=>"Завтра",_=>local.ToString("d MMM",options.English?System.Globalization.CultureInfo.InvariantCulture:Russian).TrimEnd('.')
             };
             var names=slot.DistinctBy(x=>x.Profile.Identity.Id).Select(x=>NameFor(x.Profile)).ToList();
             var line=new Grid{Height=57,Background=Brushes.Transparent,ToolTip=options.Private?null:string.Join("\n",names)};
@@ -154,16 +159,17 @@ public sealed partial class MainWindow
             void Cell(UIElement item,int col){Grid.SetColumn(item,col);line.Children.Add(item);}
             var stamp=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
             stamp.Children.Add(Caption(local.ToString("HH:mm"),16,null,true));
-            stamp.Children.Add(Caption(day,12,Subtle));
+            stamp.Children.Add(Caption(T(day),12,Subtle));
             Cell(stamp,0);
             var tone=first.Window.Minutes==10080?Purple:Green;
-            Cell(Caption("●   "+first.Window.Name,14,tone,true),1);
+            Cell(Caption("●   "+T(first.Window.Name),14,tone,true),1);
             int count=names.Count;
             string word=count%100 is 11 or 12 or 13 or 14?"профилей":(count%10) switch {1=>"профиль",2 or 3 or 4=>"профиля",_=>"профилей"};
+            if(options.English)word="profiles";
             var who=Caption(count==1?names[0]:$"{count} {word}",13,Subtle,true);
             if(count==1)BlurIdentity(who);
             Cell(who,2);
-            var countdown=Caption(Metrics.Countdown(first.Time,now),13,null,true);
+            var countdown=Caption(UiCountdown(first.Time,now),13,null,true);
             countdown.HorizontalAlignment=HorizontalAlignment.Right;
             Cell(countdown,3);
             ResetSchedule.Children.Add(ResetRow(line,names,slot.Key));
@@ -187,26 +193,27 @@ public sealed partial class MainWindow
     }
     private void UnitLabel(Button button,TextBlock legend,bool profile)
     {
-        button.Content=showTime?"Лимиты":"Время";
-        button.ToolTip=showTime?"Показать расход в процентных пунктах":"Показать время в активном окне";
+        button.Content=T(showTime?"Лимиты":"Время");
+        button.ToolTip=T(showTime?"Показать расход в процентных пунктах":"Показать время в активном окне");
         legend.Inlines.Clear();
-        if(profile)legend.Inlines.Add("7 дней    ");
-        if(showTime)legend.Inlines.Add("Время в активном окне");
+        if(profile)legend.Inlines.Add(options.English?"7 days    ":"7 дней    ");
+        if(showTime)legend.Inlines.Add(options.English?"Active time":"Время в активном окне");
         else
         {
-            legend.Inlines.Add(new System.Windows.Documents.Run("●  5 часов    "){Foreground=Accent});
-            legend.Inlines.Add(new System.Windows.Documents.Run("●  Неделя    "){Foreground=Purple});
-            legend.Inlines.Add("п. п.");
+            legend.Inlines.Add(new System.Windows.Documents.Run(options.English?"●  5 hours    ":"●  5 часов    "){Foreground=Accent});
+            legend.Inlines.Add(new System.Windows.Documents.Run(options.English?"●  Week    ":"●  Неделя    "){Foreground=Purple});
+            legend.Inlines.Add(options.English?"pp":"п. п.");
         }
     }
     private string? graphKey;
     private void RenderGraph(Profile? p)
     {
-        ChartTitle.Text=p==null?"Расход лимитов":"Расход  ·  "+NameFor(p);
-        ChartTime.Text="В окне  "+ActiveTime(p,duration,DateOnly.FromDateTime(DateTime.Today));
+        ChartTitle.Text=p==null?T("Расход лимитов"):(options.English?"Usage  ·  ":"Расход  ·  ")+NameFor(p);
+        var timeText=ActiveTime(p,duration,DateOnly.FromDateTime(DateTime.Today));
+        ChartTime.Text=options.English?"Active  "+timeText.Replace(" ч","h").Replace(" мин","m"):"В окне  "+timeText;
         ChartTitle.ToolTip=ChartTitle.Text;
         BlurIdentity(ChartTitle,p!=null);
-        DaysButton.Content=duration+" дней ▾";
+        DaysButton.Content=duration+(options.English?" days ▾":" дней ▾");
         var today=DateOnly.FromDateTime(DateTime.Today);
         var key=$"{today.DayNumber}|{p?.Identity.Id}|{duration}|{options.Theme}|{profileStyle.accent??options.AccentHex}|"+string.Join(",",p?.History?.Where(x=>x.Day>today.AddDays(-duration)).Select(x=>$"{x.Day.DayNumber}:{x.Short}:{x.Week}:{x.Seconds}")??[]);
         if(graphKey==key)return;
@@ -229,7 +236,7 @@ public sealed partial class MainWindow
         area.Children.Clear();
         var data=Enumerable.Range(1-duration,duration).Select(i=>today.AddDays(i))
             .Select(day=>p?.History?.Find(x=>x.Day==day)??new UsageDay(day,null,null)).ToArray();
-        empty.Text=showTime?"За этот период нет замеров времени":"График появится после двух замеров";
+        empty.Text=T(showTime?"За этот период нет замеров времени":"График появится после двух замеров");
         empty.Visibility=data.All(x=>showTime?x.Seconds<=0:x.Short==null && x.Week==null)?Visibility.Visible:Visibility.Collapsed;
         double scale=Math.Max(1,data.Max(x=>showTime?x.Seconds:Math.Max(x.Short??0,x.Week??0)));
         string Value(double? v)=>v.HasValue?$"{v:0.#}":"—";
@@ -340,22 +347,23 @@ public sealed partial class MainWindow
     private void Shortcuts(object sender,KeyEventArgs e)
     {
         if(locked)return;
+        var key=Keyboard.Modifiers==ModifierKeys.Control?MappedKey(e.Key):e.Key;
         if(Overlay.IsVisible)
         {
-            if(e.Key==Key.Escape || (e.Key==Key.K && Keyboard.Modifiers==ModifierKeys.Control)){CloseSurface();e.Handled=true;}
+            if(key==Key.Escape || (key==Key.K && Keyboard.Modifiers==ModifierKeys.Control)){CloseSurface();e.Handled=true;}
             return;
         }
         if(operation!=null)return;
-        if(!mini && e.Key==Key.K && Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){OpenExtra(1);e.Handled=true;return;}
-        if(e.Key==Key.M && Keyboard.Modifiers==ModifierKeys.Control){SetMini(!mini);e.Handled=true;return;}
-        if(mini && e.Key==Key.Escape){SetMini(false);e.Handled=true;return;}
-        if(mini && e.Key is not (Key.L or Key.P or Key.W))return;
-        if(e.Key==Key.Enter && Keyboard.Modifiers==ModifierKeys.None && ProfileList.IsKeyboardFocusWithin && Selected!=null)
+        if(!mini && key==Key.K && Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){OpenExtra(1);e.Handled=true;return;}
+        if(key==Key.M && Keyboard.Modifiers==ModifierKeys.Control){SetMini(!mini);e.Handled=true;return;}
+        if(mini && key==Key.Escape){SetMini(false);e.Handled=true;return;}
+        if(mini && key is not (Key.L or Key.P or Key.W))return;
+        if(key==Key.Enter && Keyboard.Modifiers==ModifierKeys.None && ProfileList.IsKeyboardFocusWithin && Selected!=null)
         {
             e.Handled=true;SetView(false);return;
         }
         if(Keyboard.Modifiers!=ModifierKeys.Control)return;
-        switch(e.Key)
+        switch(key)
         {
             case Key.F: FocusSearch(this,new RoutedEventArgs());break;
             case Key.D: SetView(page!=0 || !options.Overview);break;
