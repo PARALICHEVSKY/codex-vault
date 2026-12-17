@@ -87,6 +87,7 @@ public sealed partial class MainWindow
     }
     private void Report(Profile profile, QuotaSnapshot next)
     {
+        if(NightReading(profile.Identity.Id,next))return;
         if(tray==null || profile.Quotas is not {} old || next.Checked<=old.Checked ||
             DateTimeOffset.UtcNow-next.Checked>TimeSpan.FromMinutes(4)) return;
         var alerts=new[]{Metrics.Alert(old.Windows.Short,next.Windows.Short,next.Checked,options.AlertThreshold),Metrics.Alert(old.Windows.Long,next.Windows.Long,next.Checked,options.AlertThreshold)}
@@ -108,6 +109,7 @@ public sealed partial class MainWindow
     {
         var minute=DateTime.Now.Minute;
         quotaTimer.Tick += (_,_) => {
+            if(!locked && night.Running)NightTick(DateTimeOffset.Now);
             if(!locked && minute!=DateTime.Now.Minute) {
                 minute=DateTime.Now.Minute;
                 Maintenance();CheckIntegrity();FlushTime();
@@ -127,7 +129,7 @@ public sealed partial class MainWindow
 
     private void Poll()
     {
-        if (preview || locked || operation != null || pendingCheck != null || exitAfterCheck) return;
+        if (preview || locked || operation != null || pendingCheck != null || exitAfterCheck || pilotSwitching) return;
         if(options.LocalUsage && DateTimeOffset.UtcNow>=nextLocal && store.Data.Profiles.Count!=0)
         {
             nextLocal=DateTimeOffset.UtcNow.AddSeconds(12);
@@ -139,6 +141,19 @@ public sealed partial class MainWindow
         ShareSyncTick();
         AutoPingTick();
         if (preview || locked || operation != null || pendingCheck != null) return;
+        // While autopilot is active, keep the active account's quota fresh every minute
+        // instead of waiting for the regular polling interval.
+        if(night.Running && !pilotNeedsContinue && schedule.PauseUntil<=DateTimeOffset.UtcNow &&
+           DateTimeOffset.UtcNow>=pilotNextActiveCheck)
+        {
+            var currentActive=store.ActiveIdentity()?.Id;
+            if(currentActive!=null)
+            {
+                pilotNextActiveCheck=DateTimeOffset.UtcNow.AddSeconds(55);
+                pendingCheck=BackgroundCheck(currentActive);
+                return;
+            }
+        }
         var id = schedule.Next(store.Data.Profiles,activeId,DateTimeOffset.UtcNow);
         if (id == null) return;
         pendingCheck = BackgroundCheck(id);

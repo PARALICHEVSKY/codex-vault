@@ -5,9 +5,13 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.11.0** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
+**2.11.1** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
 
 Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
+
+## What's new in 2.11.1
+
+- **Autopilot.** The **Автопилот** tab (formerly “Ночной режим”) keeps a Codex task going across accounts without stopping at quota limits: it checks the active account’s quota every minute, and when the 5-hour or weekly limit runs out it closes Codex, switches the login to the next selected account, reopens the same chat and sends “Продолжи” (or custom text from the “Продолжение для Codex” block), confirming delivery via the chat log. When every selected account is exhausted, autopilot waits for the nearest reset and resumes. Exhaustion/recovery notifications are replaced by the autopilot journal and switch notices.
 
 ## What's new in 2.11.0
 

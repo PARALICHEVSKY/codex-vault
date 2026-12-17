@@ -113,6 +113,7 @@ public sealed partial class MainWindow
         RenderOverview();
         VerifySizes(output,capture);
         VerifyInterface(output,capture);
+        VerifyNight(output,capture);
         VerifyVault(output,capture);Verify22(output,capture);
         var now=DateTimeOffset.Now;
         var limits=new QuotaSnapshot(new(0,300,now.AddHours(1)),new(0,10080,now.AddDays(2)),now);
@@ -211,7 +212,7 @@ public sealed partial class MainWindow
             RenderOverview();UpdateLayout();
             if(w is 930 or 2560)
             {
-                foreach(var (index,slug) in new[]{(1,"calendar"),(2,"diagnostics"),(3,"activity"),(4,"sharing")})
+                foreach(var (index,slug) in new[]{(1,"calendar"),(2,"diagnostics"),(3,"activity"),(4,"sharing"),(5,"night")})
                 {
                     OpenExtra(index);UpdateLayout();
                     if(Extra.ActualWidth>ExtraView.ViewportWidth+1 || Extra.Children.Count==0)

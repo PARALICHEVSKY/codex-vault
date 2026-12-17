@@ -100,6 +100,7 @@ public sealed partial class MainWindow
         NavWidth.Width=new GridLength(thin?72:width<1110?182:212);
         BrandName.FontSize=BrandSuffix.FontSize=width<1110?18:22;
         BrandPanel.Margin=new Thickness(thin?6:9,0,0,0);
+        StorageFooter.Visibility=ActualHeight<690?Visibility.Collapsed:Visibility.Visible;
         StorageTitle.Text=width<1110?"Хранилище":"Локальное хранилище";
         bool compactTools=width-NavWidth.Width.Value<1020;
         TopBar.Padding=new Thickness(compactTools?10:22,0,compactTools?10:22,0);
@@ -141,7 +142,7 @@ public sealed partial class MainWindow
         Board.Margin=new Thickness(width<1100?20:36,0,width<1100?20:36,26);
         Spotlight.Height=ActualHeight<750?193:width<1150?211:242;
         FitSuggestion();
-        CurrentPage.Text=page switch {1=>"Календарь",2=>"Диагностика",3=>"Активность",4=>"Поделиться",_=>profile?"Аккаунты":"Обзор"};
+        CurrentPage.Text=page switch {1=>"Календарь",2=>"Диагностика",3=>"Активность",4=>"Поделиться",5=>"Автопилот",_=>profile?"Аккаунты":"Обзор"};
     }
 
     private void RefreshAllClick(object sender,RoutedEventArgs e)=>CheckAllLimits();

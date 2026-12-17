@@ -7,6 +7,7 @@ namespace CodexAccounts;
 internal enum SortMode { Active, Short, Week, Plan, Reset, Name, Manual, Smart }
 internal sealed class Options
 {
+    public int NightMinutes {get;set;} = 480;
     public bool GroupRows {get;set;} = true;
     public bool ConfirmMini {get;set;} = true;
     public int WidgetOpacity {get;set;} = 96;

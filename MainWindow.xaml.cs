@@ -37,6 +37,7 @@ public sealed partial class MainWindow : Window
         if(options.AlertThreshold is not (5 or 10 or 20))options.AlertThreshold=10;
         if(options.ReminderDays is not (1 or 3 or 7))options.ReminderDays=3;
         options.QuietFrom=Math.Clamp(options.QuietFrom,0,23);options.QuietUntil=Math.Clamp(options.QuietUntil,0,23);
+        night.Minutes=options.NightMinutes is >=0 and <=59999999?options.NightMinutes:480;
         PaintBell();
         SetupInteraction();
         schedule.SetMinutes(options.Minutes);

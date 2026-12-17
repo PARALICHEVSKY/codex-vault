@@ -127,7 +127,7 @@ public sealed partial class MainWindow
     }
     private void MoveMarker()
     {
-        int i=page switch{1=>3,2=>4,3=>2,4=>5,_=>options.Overview?0:1};
+        int i=page switch{1=>3,2=>4,3=>2,4=>5,5=>6,_=>options.Overview?0:1};
         var shift=(TranslateTransform)NavMarker.RenderTransform;
         double to=i*52,from=shift.Y;
         if((double)shift.GetAnimationBaseValue(TranslateTransform.YProperty)==to)return;

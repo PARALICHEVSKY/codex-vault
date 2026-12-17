@@ -46,6 +46,7 @@ public sealed partial class MainWindow
         else if(page==2)RenderHealth(rows);
         else if(page==3)RenderActivity(Selected);
         else if(page==4)RenderSharing();
+        else if(page==5)RenderNight();
     }
     private void RenderDates(List<Profile> rows)
     {
