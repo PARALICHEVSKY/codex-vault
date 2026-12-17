@@ -5,9 +5,16 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.11.2** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
+**2.11.3** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
 
 Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
+
+## What's new in 2.11.3
+
+- **Choose the continuation chat.** The Autopilot tab now has a **Чат для продолжения** card: pick a concrete Codex chat from the searchable list (by title or folder) or keep **Последний активный** — the chat currently open in Codex. The choice is remembered in settings.
+- **The chosen chat opens after an account switch.** Vault launches Codex via the `codex://threads/<id>` link and maximizes its window, so the continuation lands in the selected chat instead of a small window or the home screen.
+- **Login validation before switching.** Vault refreshes the selected accounts' sessions and skips accounts whose refresh token was revoked, marking them **Нужен вход** (Codex no longer opens on the “Войти в ChatGPT” screen).
+- **More reliable “Продолжи” delivery.** The composer is clicked in the text area, the window is focused and maximized before every attempt, and delivery is confirmed from the selected chat's log.
 
 ## What's new in 2.11.2
 

@@ -58,6 +58,31 @@ internal static partial class CodexChat
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){return false;}
     }
 
+    internal static PilotChat? FindRollout(string home,string threadId,string? rolloutPath=null)
+    {
+        if(!Guid.TryParse(threadId,out _))return null;
+        var path=CodexState.CleanPath(rolloutPath);
+        if(path.Length>0 && File.Exists(path))
+        {
+            long length=0;try{length=new FileInfo(path).Length;}catch(IOException){}
+            return new PilotChat(threadId,path,length);
+        }
+        try
+        {
+            var root=Path.Combine(home,"sessions");
+            if(!Directory.Exists(root))return null;
+            foreach(var file in new DirectoryInfo(root).EnumerateFiles("rollout-*.jsonl",SearchOption.AllDirectories))
+            {
+                var id=ThreadIdFromPath(file.Name);
+                if(!string.Equals(id,threadId,StringComparison.OrdinalIgnoreCase))continue;
+                long length=0;try{length=file.Length;}catch(IOException){}
+                return new PilotChat(threadId,file.FullName,length);
+            }
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException){}
+        return null;
+    }
+
     internal static bool HasUserMessageSince(string path,long offset)
     {
         try
@@ -102,6 +127,7 @@ internal static class CodexInput
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint idAttach,uint idAttachTo,bool attach);
     [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd,out RECT rect);
+    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] private static extern uint MapVirtualKey(uint code,uint mapType);
     [DllImport("user32.dll",SetLastError=true)] private static extern uint SendInput(uint count,INPUT[] inputs,int size);
@@ -137,6 +163,17 @@ internal static class CodexInput
         Tap(0x12); // a synthetic Alt tap releases the Windows foreground lock
         SetForegroundWindow(hwnd);
         return GetForegroundWindow()==hwnd;
+    }
+
+    // Codex opens in its normal 1090×760 window when relaunched; autopilot works in a
+    // maximized window so the composer is always in the same place and the user keeps
+    // the full-size Codex they had before the switch.
+    internal static void MaximizeAndFocus(IntPtr hwnd)
+    {
+        if(hwnd==IntPtr.Zero)return;
+        if(IsIconic(hwnd))ShowWindow(hwnd,9);
+        if(!IsZoomed(hwnd))ShowWindow(hwnd,3); // SW_MAXIMIZE
+        Focus(hwnd);
     }
 
     internal static void Click(int x,int y)

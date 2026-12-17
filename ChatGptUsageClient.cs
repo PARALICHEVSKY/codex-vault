@@ -68,6 +68,20 @@ internal sealed class ChatGptUsageClient
         return Interpret(status, body, html);
     }
 
+    // Codex Desktop expects a fresh login when its ID token has expired. Refresh the
+    // session before switching accounts so an account whose refresh token was revoked
+    // is detected in advance instead of opening Codex on a sign-in screen.
+    internal async Task<byte[]> EnsureFreshLogin(byte[] auth, Func<byte[], Task> saveUpdatedAuth, CancellationToken token)
+    {
+        var identity = Identity.Read(auth);
+        var access = TokenValue(auth, "access_token");
+        var idToken = TokenValue(auth, "id_token");
+        if (access.Length == 0) throw new InvalidDataException("Файл входа неполный.");
+        var stamp = now();
+        if (!NeedsRefresh(access, stamp) && IdTokenUsable(idToken, stamp)) return auth;
+        return await Refresh(auth, identity.Id, saveUpdatedAuth, stamp, token);
+    }
+
     internal static string WarmupPayload => """
         {"model":"gpt-6-luna","instructions":"You are Codex.","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Thanks"}]}],"tools":[],"tool_choice":"auto","parallel_tool_calls":false,"reasoning":{"effort":"low"},"store":false,"stream":true}
         """;

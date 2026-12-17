@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -83,9 +84,36 @@ public sealed partial class MainWindow
         File.AppendAllText(latestChat,"{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"user\"}}\n");
         Test(CodexChat.HasUserMessageSince(latestChat,offset) && !CodexChat.HasUserMessageSince(olderChat,0),"continuation confirmed by new user message");
 
+        // Chat list and the currently open chat from Codex's local SQLite state.
+        var stateHome=Path.Combine(output,"pilot-state-home");
+        Directory.CreateDirectory(stateHome);
+        var stateDb=Path.Combine(stateHome,"state_5.sqlite");
+        Test(CodexState.Execute(stateDb,"create table threads(id text, name text, title text, cwd text, updated_at integer, updated_at_ms integer, rollout_path text, archived integer, agent_path text)"),"state schema");
+        Test(CodexState.Execute(stateDb,"insert into threads values(?1,?2,?3,?4,?5,?6,?7,?8,?9)",g2,"","Подготовить инструменты для разработки…",@"\\?\D:\Codex game","0","2000",@"\\?\D:\sessions\rollout-"+g2+".jsonl","0",""),"insert chat 1");
+        Test(CodexState.Execute(stateDb,"insert into threads values(?1,?2,?3,?4,?5,?6,?7,?8,?9)",g1,"Codex Vault","ignored",@"C:\work\vault","0","1000",@"D:\sessions\rollout-"+g1+".jsonl","0",""),"insert chat 2");
+        Test(CodexState.Execute(stateDb,"insert into threads values(?1,?2,?3,?4,?5,?6,?7,?8,?9)",g3,"Архив","Архив",@"C:\old","0","3000","","1",""),"insert archived chat");
+        var stateThreads=CodexState.ReadThreads(stateHome);
+        Test(stateThreads.Count==2 && stateThreads[0].Id==g2 && stateThreads[0].Title=="Подготовить инструменты для разработки…" &&
+             stateThreads[0].Cwd==@"D:\Codex game" && stateThreads[0].RolloutPath==@"D:\sessions\rollout-"+g2+".jsonl" &&
+             stateThreads[1].Title=="Codex Vault" && CodexState.FolderName(stateThreads[1].Cwd)=="vault","codex chat list");
+        Test(stateThreads[1].UpdatedAt>DateTimeOffset.MinValue,"codex chat timestamp");
+        Test(CodexState.FindThread(stateHome,g2)?.Title=="Подготовить инструменты для разработки…" &&
+             CodexState.FindThread(stateHome,g3)==null,"find codex chat");
+        Test(CodexState.ThreadIdFromRoute("{\"route\":\"/local/"+g2+"\",\"row\":{}}")==g2 &&
+             CodexState.ThreadIdFromRoute("\"/local/"+g1+"\"")==g1 &&
+             CodexState.ThreadIdFromRoute("codex://threads/"+g3)==g3 &&
+             CodexState.ThreadIdFromRoute("")==null && CodexState.ThreadIdFromRoute("{}")==null,"route parsing");
+        var globalDb=Path.Combine(stateHome,".codex-global-state.sqlite");
+        Test(CodexState.Execute(globalDb,"create table settings(scope text, key text, value text, primary key(scope,key))"),"global state schema");
+        Test(CodexState.Execute(globalDb,"insert into settings values(?1,'sidebar-mcp-destination-discovery-by-account-id-v1',?2)","electron-owner-atoms:test","{\"acct-1\":{\"openedIds\":[]}}"),"global state scope");
+        Test(CodexState.Execute(globalDb,"insert into settings values('electron-owner-atoms:test','desktop-last-route-v1',?1)","{\"route\":\"/local/"+g2+"\",\"row\":{}}"),"global state route");
+        Test(CodexState.LastActiveThread(stateHome,"acct-1")==g2 && CodexState.LastActiveThread(stateHome,"unknown")==g2,"last active chat route");
+
         var previous=options.NightMinutes;
         var savedNotices=options.Notices;
         var savedPrivate=options.Private;
+        var savedChatId=options.NightChatId;
+        var savedChatTitle=options.NightChatTitle;
         options.Notices=[];options.Private=false;Refresh();
         OpenExtra(5);
         Test(NightTab.Tag as string=="On" && CurrentPage.Text=="Автопилот","navigation");
@@ -102,6 +130,34 @@ public sealed partial class MainWindow
         foreach(var row in rows)row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Test(night.Selected.Count==3,"select profiles");
         Shot("choose");
+
+        // Chat picker: concrete chat, "last active" option and chosen chat card.
+        var chatList=new List<CodexThread>{
+            new(g2,"Подготовить инструменты для разработки…",@"D:\Codex game",DateTimeOffset.Now.AddMinutes(-5),latestChat),
+            new(g1,"Codex Vault",@"D:\Deepseek codex vault",DateTimeOffset.Now.AddHours(-2),olderChat)};
+        CodexThread? pickedChat=null;bool pickedAuto=false;
+        var chatDialog=NightChatDialog(chatList,(thread,isAuto)=>{pickedChat=thread;pickedAuto=isAuto;});
+        chatDialog.WindowStartupLocation=WindowStartupLocation.Manual;chatDialog.Left=chatDialog.Top=-16000;
+        chatDialog.Show();chatDialog.UpdateLayout();
+        var pickerButtons=Find<Button>(chatDialog).Where(b=>AutomationProperties.GetName(b) is {Length:>0}).ToList();
+        Test(pickerButtons.Any(b=>AutomationProperties.GetName(b)=="Последний активный чат") &&
+             pickerButtons.Any(b=>AutomationProperties.GetName(b)=="Подготовить инструменты для разработки…") &&
+             pickerButtons.Any(b=>AutomationProperties.GetName(b)=="Codex Vault"),"chat picker list");
+        capture((FrameworkElement)chatDialog.Content,Path.Combine(output,"night-chat.png"));
+        pickerButtons.First(b=>AutomationProperties.GetName(b)=="Подготовить инструменты для разработки…").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Test(pickedChat?.Id==g2 && !pickedAuto,"chat picker selects concrete chat");
+        pickedChat=null;pickedAuto=false;
+        pickerButtons.First(b=>AutomationProperties.GetName(b)=="Последний активный чат").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Test(pickedChat==null && pickedAuto,"chat picker selects last active chat");
+        chatDialog.Close();
+        options.NightChatId=g2;options.NightChatTitle="Подготовить инструменты для разработки…";
+        RenderExtra();UpdateLayout();
+        Test(Find<TextBlock>(Extra).Any(t=>t.Text.Contains("Чат для продолжения")) &&
+             Find<TextBlock>(Extra).SelectMany(t=>t.Inlines.OfType<System.Windows.Documents.Run>())
+                 .Any(r=>r.Text.Contains("Подготовить инструменты для разработки…")) &&
+             Find<TextBlock>(Extra).Any(t=>t.Text.Contains("Vault откроет этот чат")),"chosen chat card");
+        Shot("chat-chosen");
+
         bool HasDefaultHint()=>Find<TextBlock>(Extra).Where(t=>t.IsVisible)
             .SelectMany(t=>t.Inlines.OfType<System.Windows.Documents.Run>())
             .Any(r=>r.Text.Contains("«Продолжи»"));
@@ -132,6 +188,8 @@ public sealed partial class MainWindow
         var others=chosen.Where(p=>p.Identity.Id!=activeNow).ToList();
 
         var calls=new List<(string Target,string Text,string? Thread)>();
+        pilotThreadsHook=()=>chatList;
+        pilotAutoThreadHook=()=>g1;
         pilotChatHook=()=>new PilotChat(g2,latestChat,new FileInfo(latestChat).Length);
         pilotRefreshHook=(ids,token)=>Task.CompletedTask;
         pilotSwitchHook=(targetId,text,chat,token)=>{
@@ -153,8 +211,8 @@ public sealed partial class MainWindow
         SetQuota(others[0].Identity.Id,Snap(70,75));
         SetQuota(others[1].Identity.Id,Snap(0,30));
         PilotStartCoreAsync(CancellationToken.None).GetAwaiter().GetResult();
-        Test(calls.Count==1 && calls[0].Target==others[0].Identity.Id && calls[0].Text=="" && calls[0].Thread==null &&
-             store.ActiveIdentity()?.Id==others[0].Identity.Id,"start switches to next selected account");
+        Test(calls.Count==1 && calls[0].Target==others[0].Identity.Id && calls[0].Text=="" && calls[0].Thread==g2 &&
+             store.ActiveIdentity()?.Id==others[0].Identity.Id,"start switches to next selected account and chosen chat");
         AtomicFile.Write(store.AuthPath,activeProfile.Auth);Refresh();calls.Clear();
         SetQuota(activeProfile.Identity.Id,Snap(80,80));
         SetQuota(others[0].Identity.Id,Snap(0,30));
@@ -224,8 +282,9 @@ public sealed partial class MainWindow
         Test(!NightReading(activeProfile.Identity.Id,Snap(0,0)),"no reactions after stop");
         night.Selected.Clear();night.Events.Clear();nightVisited=false;
         nightPreviewOpen=null;nightDraft="";
-        pilotRefreshHook=null;pilotSwitchHook=null;pilotChatHook=null;
-        pilotNeedsContinue=false;pilotPendingReason=null;pilotWaitNext=default;
+        pilotRefreshHook=null;pilotSwitchHook=null;pilotChatHook=null;pilotAutoThreadHook=null;pilotThreadsHook=null;
+        pilotNeedsContinue=false;pilotPendingReason=null;pilotWaitNext=default;pilotBroken.Clear();
+        options.NightChatId=savedChatId;options.NightChatTitle=savedChatTitle;
         options.Notices=savedNotices;options.Private=savedPrivate;PaintBell();
         night.Minutes=options.NightMinutes=previous;
         SetView(true);

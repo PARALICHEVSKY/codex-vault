@@ -246,6 +246,29 @@ internal static class ChatGptUsageClientTests
                  tokens.GetProperty("id_token").GetString() != IdToken("acct-1", fixedNow.ToUnixTimeSeconds() - 10), "old id_token retained for rotated credentials");
         }
 
+        // Autopilot login validation: refresh when the ID token has expired, skip when it is fresh.
+        var expiredId = IdToken("acct-1", fixedNow.ToUnixTimeSeconds() - 10);
+        var freshId = IdToken("acct-1", fixedNow.ToUnixTimeSeconds() + 3600);
+        handler = new StubHandler();
+        handler.Add(HttpStatusCode.OK, JsonSerializer.Serialize(new { access_token = "access-new", refresh_token = "refresh-new", id_token = freshId }));
+        client = new ChatGptUsageClient(handler, () => fixedNow);
+        persisted = null;
+        var refreshedLogin = client.EnsureFreshLogin(Auth("access-old", "refresh-old", expiredId), bytes => { persisted = bytes; return Task.CompletedTask; }, CancellationToken.None).GetAwaiter().GetResult();
+        Need(persisted != null && handler.Requests.Count == 1 && handler.Requests[0].Url == ChatGptUsageClient.TokenUrl &&
+             handler.Requests[0].Body.Contains("grant_type=refresh_token") &&
+             Encoding.UTF8.GetString(refreshedLogin).Contains("refresh-new"), "autopilot login refresh");
+        handler = new StubHandler();
+        client = new ChatGptUsageClient(handler, () => fixedNow);
+        saves = 0;
+        var unchanged = Auth("access-old", "refresh-old", freshId);
+        var same = client.EnsureFreshLogin(unchanged, _ => { saves++; return Task.CompletedTask; }, CancellationToken.None).GetAwaiter().GetResult();
+        Need(saves == 0 && handler.Requests.Count == 0 && same.AsSpan().SequenceEqual(unchanged), "fresh login kept without refresh");
+        handler = new StubHandler();
+        handler.Add(HttpStatusCode.Unauthorized, "{}");
+        client = new ChatGptUsageClient(handler, () => fixedNow);
+        error = Failure(() => client.EnsureFreshLogin(Auth("access-old", "refresh-old", expiredId), _ => Task.CompletedTask, CancellationToken.None)).GetAwaiter().GetResult();
+        Need(error is InvalidOperationException && error.Message.Contains("истёк или отозван"), "revoked login detected before switching");
+
         // Quota ping (warm-up) sends the same minimal Codex request as Switcher.
         handler = new StubHandler();
         handler.Add(HttpStatusCode.OK, "data: [DONE]\n\n", "text/event-stream");
