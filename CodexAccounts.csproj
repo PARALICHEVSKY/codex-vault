@@ -9,10 +9,7 @@
     <AssemblyName>CodexAccounts</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>Codex Vault</Product>
-    <Version>2.12.1</Version>
-    <PublishSingleFile Condition="'$(RuntimeIdentifier)'=='win-x64'">true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <Version>2.13.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="UsageClient.cs" />

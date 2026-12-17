@@ -39,7 +39,7 @@ internal static class UpdateTests
         var sha = Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
         string json = JsonSerializer.Serialize(new
         {
-            version = "2.11.0", url = "/updates/CodexAccounts-2.11.0.exe", sha256 = sha.ToUpperInvariant(),
+            version = "2.11.0", url = "/updates/Codex-Vault-Setup-2.11.0-win-x64.exe", sha256 = sha.ToUpperInvariant(),
             size = payload.Length, notes = "  Что нового: серверные обновления.  ", publishedAt = "2026-12-14T19:30:00Z"
         });
         var stub = new Stub { Reply = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") } };
@@ -49,7 +49,7 @@ internal static class UpdateTests
         Need(manifest.NormalizedVersion == "2.11.0" && manifest.IsNewerThan(new Version(2, 10, 0)), "newer version detected");
         Need(!manifest.IsNewerThan(new Version(2, 11, 0)) && !manifest.IsNewerThan(new Version(2, 12, 0)), "same or older version not newer");
         Need(manifest.Sha256 == sha && manifest.Notes == "Что нового: серверные обновления.", "manifest normalized");
-        Need(manifest.Url == "https://updates.example.test/updates/CodexAccounts-2.11.0.exe", "relative URL resolved against server");
+        Need(manifest.Url == "https://updates.example.test/updates/Codex-Vault-Setup-2.11.0-win-x64.exe", "relative URL resolved against server");
         Need(UpdateClient.TryParseVersion("v2.11.0", out var parsed) && parsed == new Version(2, 11, 0), "v-prefixed version");
         Need(!UpdateClient.TryParseVersion("2.11", out _) && !UpdateClient.TryParseVersion("abc", out _), "incomplete or non-numeric version rejected");
 
@@ -98,7 +98,7 @@ internal static class UpdateTests
         var errorDownload = Failure(() => new UpdateClient(notFound).DownloadAsync(manifest, badFile, null, CancellationToken.None)).GetAwaiter().GetResult();
         Need(errorDownload is InvalidOperationException && errorDownload.Message.Contains("404") && !File.Exists(badFile), "download HTTP error");
 
-        Need(MainWindow.UpdateTargetDirectory(new Version(2, 11, 0)).EndsWith("2.11.0", StringComparison.Ordinal), "update target folder named by version");
+        Need(MainWindow.UpdateTargetDirectory(new Version(2, 11, 0)).EndsWith(Path.Combine("CodexVault", "Installers", "2.11.0"), StringComparison.Ordinal), "update target folder named by version");
         var skipped = new Options { SkipUpdateVersion = "2.11.0" };
         Need(skipped.SkipUpdateVersion == "2.11.0" && new Options().SkipUpdateVersion == "", "skip-version setting default and value");
     }

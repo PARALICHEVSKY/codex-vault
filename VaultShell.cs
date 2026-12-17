@@ -129,7 +129,7 @@ public sealed partial class MainWindow
         options.LastWelcome=version;SaveOptions();
         if(first&&!force){Tour(0);return;}
         GuidePanel("Codex Vault   /   "+version,"Что нового",
-            "Vault Island теперь выбран по умолчанию. Перетащи виджет в удобное место. Vault запомнит положение на экране.",
+            "Vault установлен в Windows. Открывай его из меню «Пуск». Профили, история и настройки остались в прежней папке.",
             "Посмотреть",()=>Tour(0));
     }
     private void GuidePanel(string tag,string heading,string body,string next,Action step){

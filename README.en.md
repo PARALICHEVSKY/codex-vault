@@ -5,9 +5,16 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.12.1** · Windows x64 · C# / WPF · .NET 10 · Russian · English (beta)
+**2.13.0** · Windows x64 · C# / WPF · .NET 10 · Russian · English (beta)
 
 Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
+
+## Installing or upgrading to 2.13.0
+
+- Run **Codex-Vault-Setup-2.13.0-win-x64.exe** on the same PC under the same Windows account. Setup adds a Start menu entry and offers a desktop shortcut. The .NET runtime is included.
+- Coming from 2.10.0–2.12.1? Open Settings → About → Check for updates and confirm the update. Vault will launch setup. For manual installation, first exit Vault from the system tray.
+- Profiles, history, settings and sharing data stay in `%LOCALAPPDATA%\CodexAccounts`. Setup copies existing data files to `Backups\BeforeSetup-*` and stops if the backup fails. If startup was enabled, it follows the installed app.
+- Open **Codex Vault** from Start. Check your profiles before removing the old folder. Keep any files used by themes and wallpapers. Uninstalling through Windows Settings leaves local data intact.
 
 ## What's new in 2.12.1
 
@@ -84,8 +91,8 @@ Full changelog and Russian user guide: [CHANGELOG.md](CHANGELOG.md).
 
 ## First run
 
-1. [Download the Windows ZIP](https://paralichevsky.ru/codex-vault.html?lang=en) or get a build from Releases and extract it. The .NET runtime is included. If an earlier version is running, quit it from the system tray.
-2. Run `CodexAccounts.exe`. Choose **Аккаунты** (Accounts) → **Добавить аккаунт** (Add account) and follow the prompts for your own profile. Signing in and switching still use the installed Codex; quotas are checked directly via the ChatGPT API. If the VPN only works in the browser, configure the VPN client's proxy in **Настройки → Лимиты**.
+1. [Download the Windows installer](https://paralichevsky.ru/codex-vault.html?lang=en) and follow the setup wizard.
+2. Open Codex Vault from Start. If you have no profiles yet, choose **Аккаунты** (Accounts) → **Добавить аккаунт** (Add account) and follow the prompts for your own profile. Signing in and switching still use the installed Codex; quotas are checked directly via the ChatGPT API. If the VPN only works in the browser, configure the VPN client's proxy in **Настройки → Лимиты**.
 3. Open **Обзор** (Overview). Click a row to inspect a profile or its arrow to preview both quotas. Switching requires a separate click on **Переключить** (Switch). Save your work in Codex first.
 
 ## Reading the dashboard

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Publish a Codex Vault Windows build to the update server.
 
-Uploads CodexAccounts.exe, verifies SHA-256 on the server, and atomically replaces
+Uploads the Windows installer, verifies SHA-256 on the server, and atomically replaces
 the update manifest. SSH password is read from an environment variable (SRV_PASS
 by default) and is never written to disk or printed.
 
 Example:
-  python publish_update.py --exe ..\\release\\2.10.0\\CodexAccounts.exe --version 2.10.0 \
-      --notes-file ..\\release\\2.10.0\\README.md
+  python publish_update.py --exe ..\\release\\2.13.0\\Codex-Vault-Setup-2.13.0-win-x64.exe --version 2.13.0 \
+      --notes-file notes-ru.txt
 """
 from __future__ import annotations
 
@@ -68,7 +68,9 @@ def main() -> int:
         return 2
 
     digest, size = sha256_file(exe)
-    filename = f"CodexAccounts-{version}.exe"
+    filename = f"Codex-Vault-Setup-{version}-win-x64.exe"
+    if os.path.basename(exe) != filename:
+        parser.error(f"Expected installer {filename}")
     print(f"local: {exe}\nsize={size} sha256={digest}")
 
     client = paramiko.SSHClient()
@@ -78,8 +80,8 @@ def main() -> int:
     gz_path = os.path.join(tmp, filename + ".gz")
     manifest_path = os.path.join(tmp, "win-x64.json")
     try:
-        # Compress before transfer: the single-file EXE shrinks roughly 2.5x.
-        with open(exe, "rb") as src, gzip.open(gz_path, "wb", compresslevel=6) as dst:
+        # Keep the server transfer format. Setup already compresses the payload.
+        with open(exe, "rb") as src, gzip.open(gz_path, "wb", compresslevel=1) as dst:
             shutil.copyfileobj(src, dst, 1024 * 1024)
         manifest = {
             "version": version,

@@ -80,7 +80,7 @@ public sealed partial class MainWindow
         box.Children.Add(subtitle);
         string notes = manifest.Notes.Length > 0
             ? manifest.Notes
-            : "Vault скачает новую версию с сервера, проверит контрольную сумму SHA-256, сохранит резервную копию профилей и запустит обновлённую версию.";
+            : "Vault скачает новую версию с сервера, проверит контрольную сумму SHA-256, сохранит резервную копию профилей и откроет мастер установки.";
         var notesText = new TextBlock { Text = notes, TextWrapping = TextWrapping.Wrap, FontSize = 13.5, LineHeight = 20, Foreground = Foreground };
         var notesBorder = new Border
         {
@@ -163,7 +163,7 @@ public sealed partial class MainWindow
         actions.Children.Add(check);
         stack.Children.Add(status);
         stack.Children.Add(actions);
-        Note(stack, "При запуске Vault сам проверяет манифест обновлений на сервере. Галочка «Больше не предлагать» скрывает только эту версию; ручная проверка в «О программе» показывает её снова. Локальные папки версий рядом больше не требуются.");
+        Note(stack, "При запуске Vault сам проверяет манифест обновлений на сервере. Галочка «Больше не предлагать» скрывает только эту версию; ручная проверка в «О программе» показывает её снова. После загрузки и проверки файла откроется мастер установки.");
     }
 
     private async Task InstallUpdateAsync(UpdateManifest manifest)
@@ -208,7 +208,7 @@ public sealed partial class MainWindow
         var version = manifest.ParsedVersion ?? throw new InvalidDataException("Некорректная версия обновления.");
         string targetDir = UpdateTargetDirectory(version);
         Directory.CreateDirectory(targetDir);
-        string targetExe = Path.Combine(targetDir, "CodexAccounts.exe");
+        string targetExe = Path.Combine(targetDir, $"Codex-Vault-Setup-{version.ToString(3)}-win-x64.exe");
         string expected = manifest.Sha256.ToLowerInvariant();
         bool validExisting = false;
         if (File.Exists(targetExe))
@@ -245,10 +245,7 @@ public sealed partial class MainWindow
     internal static string UpdateTargetDirectory(Version version)
     {
         string name = version.ToString(3);
-        var current = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        if (current.Name == LocalRelease.Current.ToString(3) && current.Parent != null)
-            return Path.Combine(current.Parent.FullName, name);
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(local, "CodexVault", "Releases", name);
+        return Path.Combine(local, "CodexVault", "Installers", name);
     }
 }
