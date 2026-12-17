@@ -239,35 +239,47 @@ public sealed partial class MainWindow
         var now=DateTimeOffset.Now;
         var active=store.ActiveIdentity()?.Id;
         var profiles=NightProfiles().Where(p=>night.Selected.Contains(p.Identity.Id)).ToList();
-        bool needSwitch=active==null || profiles.All(p=>p.Identity.Id!=active);
-        Profile? target=null;
-        if(needSwitch)
-        {
-            await PilotRefreshQuotasAsync(profiles,active,token);
-            profiles=NightProfiles().Where(p=>night.Selected.Contains(p.Identity.Id)).ToList();
-            var order=profiles.Select(p=>(p.Identity.Id,(QuotaSnapshot?)p.Quotas)).ToList();
-            var id=NightWatch.NextAvailable(order,null,DateTimeOffset.Now);
-            if(id!=null)target=profiles.First(p=>p.Identity.Id==id);
-        }
+        if(profiles.Count==0){StopNight(now,"Выбранных профилей больше нет.");return;}
+        await PilotRefreshQuotasAsync(profiles,active,token);
+        profiles=NightProfiles().Where(p=>night.Selected.Contains(p.Identity.Id)).ToList();
+        var order=profiles.Select(p=>(p.Identity.Id,(QuotaSnapshot?)p.Quotas)).ToList();
+        // Like the quota rotation, start with the next available selected account after
+        // the current one, so pressing «Начать» switches the account right away when
+        // another selected profile is available.
+        var nextId=NightWatch.NextAvailable(order,active,DateTimeOffset.Now);
+        var target=nextId==null?null:profiles.First(p=>p.Identity.Id==nextId);
         if(preview)
         {
-            if(needSwitch && target!=null && pilotSwitchHook!=null)
+            if(target!=null && target.Identity.Id!=active && pilotSwitchHook!=null)
                 await pilotSwitchHook(target.Identity.Id,"",null,token);
             return;
         }
-        if(target!=null)
+        if(target==null)
         {
-            bool sameAccount=target.Identity.Id==active;
-            night.Log(now,$"Старт · переключаю вход на {PilotLabel(target)}…");
-            await PilotRestartAsync(target,sameAccount,token);
-            night.Log(DateTimeOffset.Now,$"Активный аккаунт: {PilotLabel(target)}. Напишите задачу в Codex.");
+            string note="Нет доступных выбранных аккаунтов: все упёрлись в лимит.";
+            if(NightWatch.NearestReset(order,DateTimeOffset.Now) is {} nearest)
+            {
+                var owner=profiles.FirstOrDefault(p=>p.Identity.Id==nearest.Id);
+                note+=$" Ближайший сброс: {PilotLabel(owner)} в {nearest.At.LocalDateTime:HH:mm}.";
+            }
+            StopNight(now,note+" Запустите автопилот после сброса.");
+            return;
         }
-        else
+        bool sameAccount=target.Identity.Id==active;
+        if(sameAccount)
         {
+            night.Log(now,$"Старт · других доступных аккаунтов нет, остаюсь на {PilotLabel(target)}. Открываю Codex…");
             try{WindowsDesktop.Open();}
             catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
             {night.Log(now,"Не удалось открыть Codex. Запустите его вручную.");}
         }
+        else
+        {
+            night.Log(now,$"Старт · переключаю вход на {PilotLabel(target)}…");
+            await PilotRestartAsync(target,false,token);
+        }
+        night.WaitingReset=false;night.WaitNote=null;pilotNeedsContinue=false;
+        night.Log(DateTimeOffset.Now,$"Активный аккаунт: {PilotLabel(target)}. Напишите задачу в Codex.");
         pilotNextActiveCheck=DateTimeOffset.UtcNow;
         RenderIfPilotPage();
     }
@@ -473,16 +485,6 @@ public sealed partial class MainWindow
         SetPilotTooltip();
         pilotNextActiveCheck=DateTimeOffset.UtcNow;
         if(preview){nightPreviewOpen?.Invoke();RenderExtra();return;}
-        var active=store.ActiveIdentity()?.Id;
-        var selected=NightProfiles().Where(p=>night.Selected.Contains(p.Identity.Id)).ToList();
-        if(active!=null && selected.Any(p=>p.Identity.Id==active))
-        {
-            try{WindowsDesktop.Open();}
-            catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
-            {night.Log(now,"Не удалось открыть Codex. Запустите его вручную.");}
-            RenderExtra();
-            return;
-        }
         RenderExtra();
         BeginPilotStart();
     }
@@ -530,8 +532,8 @@ public sealed partial class MainWindow
         }
         else
         {
-            Explain("Автопилот сам продолжает задачу в Codex, когда на активном аккаунте заканчивается лимит. Выберите аккаунты и время и нажмите «Начать» — откроется Codex, напишите задачу как обычно.",Brushes.White,0);
-            Explain("Когда лимит закончится, Vault закроет Codex, войдёт в следующий выбранный аккаунт, снова откроет тот же чат и отправит в него продолжение (по умолчанию «Продолжи»). Когда аккаунты закончатся, автопилот дождётся ближайшего сброса лимита и продолжит. Если сейчас открыт другой аккаунт, Vault сначала переключится на первый выбранный.",VaultArt.Paint("C1D4D9"),7);
+            Explain("Автопилот сам продолжает задачу в Codex, когда на активном аккаунте заканчивается лимит. Выберите аккаунты и время и нажмите «Начать» — Vault сразу переключится на следующий доступный выбранный аккаунт и откроет Codex, напишите задачу как обычно.",Brushes.White,0);
+            Explain("Когда лимит закончится, Vault закроет Codex, войдёт в следующий выбранный аккаунт, снова откроет тот же чат и отправит в него продолжение (по умолчанию «Продолжи»). Когда аккаунты закончатся, автопилот дождётся ближайшего сброса лимита и продолжит. Если доступного следующего аккаунта нет, Vault останется на текущем.",VaultArt.Paint("C1D4D9"),7);
             Explain("Vault можно свернуть в трей. Компьютер и Codex должны оставаться включёнными, Windows — разблокированной (не блокируйте экран и отключите спящий режим). Не переключайте аккаунты вручную во время работы автопилота.",VaultArt.Paint("C1D4D9"),5);
         }
         var controls=new WrapPanel{Margin=new Thickness(0,18,0,0)};
@@ -564,7 +566,7 @@ public sealed partial class MainWindow
             intro.Children.Add(controls);
             controls=new WrapPanel{Margin=new Thickness(0,8,0,0)};
             nightStart=PageAction("Начать  ↗",StartNight,true);
-            nightStart.ToolTip="Открыть Codex и включить автопилот";
+            nightStart.ToolTip="Переключиться на следующий выбранный аккаунт, открыть Codex и включить автопилот";
             controls.Children.Add(nightStart);
             nightStart.Margin=new Thickness(0);
             var end=Caption(ends,13,Brushes.LightGray);

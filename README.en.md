@@ -5,9 +5,13 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.11.1** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
+**2.11.2** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
 
 Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
+
+## What's new in 2.11.2
+
+- **“Начать” switches the account immediately.** The Start button in Autopilot now picks the next available selected account (after the current one in the list, respecting quotas), closes Codex, switches the login and reopens Codex. Previously, if the active account was already selected, Vault only opened Codex and did not change the login. If no other selected account is available, Vault stays on the current one; if every selected account is exhausted, it reports the nearest reset and stops. The tab description was updated.
 
 ## What's new in 2.11.1
 

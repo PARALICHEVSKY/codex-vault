@@ -148,6 +148,20 @@ public sealed partial class MainWindow
             store.Data.Profiles[index]=store.Data.Profiles[index] with{Quotas=q};
         }
 
+        // Pressing «Начать» immediately switches to the next available selected account.
+        SetQuota(activeProfile.Identity.Id,Snap(80,80));
+        SetQuota(others[0].Identity.Id,Snap(70,75));
+        SetQuota(others[1].Identity.Id,Snap(0,30));
+        PilotStartCoreAsync(CancellationToken.None).GetAwaiter().GetResult();
+        Test(calls.Count==1 && calls[0].Target==others[0].Identity.Id && calls[0].Text=="" && calls[0].Thread==null &&
+             store.ActiveIdentity()?.Id==others[0].Identity.Id,"start switches to next selected account");
+        AtomicFile.Write(store.AuthPath,activeProfile.Auth);Refresh();calls.Clear();
+        SetQuota(activeProfile.Identity.Id,Snap(80,80));
+        SetQuota(others[0].Identity.Id,Snap(0,30));
+        SetQuota(others[1].Identity.Id,Snap(0,20));
+        PilotStartCoreAsync(CancellationToken.None).GetAwaiter().GetResult();
+        Test(calls.Count==0 && store.ActiveIdentity()?.Id==activeProfile.Identity.Id,"start stays when no other account is available");
+
         var firstBlock=Snap(0,45);
         SetQuota(activeProfile.Identity.Id,firstBlock);
         SetQuota(others[0].Identity.Id,Snap(85,90));
