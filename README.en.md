@@ -5,9 +5,16 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.11.5** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
+**2.11.6** · Windows x64 · C# / WPF · .NET 10 · The application interface is in Russian.
 
 Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
+
+## What's new in 2.11.6
+
+- **Autopilot now sends “Продолжи” on its own when Codex finishes a turn.** Vault reads the selected chat's log (`CODEX_HOME\sessions\...jsonl`), detects the `task_complete` event and a few seconds later sends the continuation text (“Продолжи” or your custom text) into the same chat again, then keeps watching for the next completion. Previously the continuation was sent only on Start and after a quota-driven account switch, so the chat stopped after a normal Codex reply.
+- **Usage-limit turn completion is detected immediately.** If `task_complete` carries a usage-limit error (`usage_limit_exceeded` / “usage limit”), Vault refreshes the account quota, switches to the next available selected account (or waits for a reset when all are exhausted) and sends the continuation there.
+- **The first chat is adopted automatically.** If no chat existed yet when starting in “Последний активный чат” mode, Vault opens Codex for you to write the task and then starts watching the chat as soon as it appears.
+- Stop and the timer end the loop; the tab description and the “Чат для продолжения” hint were updated.
 
 ## What's new in 2.11.5
 

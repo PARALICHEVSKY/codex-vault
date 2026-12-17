@@ -83,6 +83,34 @@ public sealed partial class MainWindow
         Test(!CodexChat.HasUserMessageSince(latestChat,offset),"no message before continuation");
         File.AppendAllText(latestChat,"{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"user\"}}\n");
         Test(CodexChat.HasUserMessageSince(latestChat,offset) && !CodexChat.HasUserMessageSince(olderChat,0),"continuation confirmed by new user message");
+        long? messageOffset=CodexChat.UserMessageOffsetSince(latestChat,offset);
+        Test(messageOffset==new FileInfo(latestChat).Length,"continuation message position");
+        File.AppendAllText(latestChat,"{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"turn_id\":\"w1\"}}\n");
+        long watchFrom=messageOffset!.Value;
+        Test(CodexChat.UserMessageOffsetSince(latestChat,offset)==messageOffset,"last user message position kept");
+        Test(CodexChat.ReadTurnEvent(latestChat,ref watchFrom)==PilotTurnEvent.Completed,"completion after continuation message");
+
+        // Turn completion events in the rollout: a normal task_complete asks autopilot
+        // to send the continuation again, a usage-limit completion asks to switch.
+        const string g4="77777777-6666-5555-4444-333333333333";
+        var eventsChat=Path.Combine(sessions,$"rollout-2026-12-17T02-20-00-{g4}.jsonl");
+        File.WriteAllText(eventsChat,"{\"type\":\"session_meta\",\"payload\":{\"source\":\"vscode\"}}\n");
+        long eventOffset=new FileInfo(eventsChat).Length;
+        Test(CodexChat.ReadTurnEvent(eventsChat,ref eventOffset)==PilotTurnEvent.None,"no turn event before any completion");
+        File.AppendAllText(eventsChat,"{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"turn_id\":\"t1\"}}\n");
+        Test(CodexChat.ReadTurnEvent(eventsChat,ref eventOffset)==PilotTurnEvent.Completed && eventOffset==new FileInfo(eventsChat).Length,"completed turn event");
+        Test(CodexChat.ReadTurnEvent(eventsChat,ref eventOffset)==PilotTurnEvent.None,"completed turn event handled once");
+        File.AppendAllText(eventsChat,"{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"turn_id\":\"t2\"}}");
+        long partial=eventOffset;
+        Test(CodexChat.ReadTurnEvent(eventsChat,ref eventOffset)==PilotTurnEvent.None && eventOffset==partial,"partial line waits for newline");
+        File.AppendAllText(eventsChat,"\n");
+        Test(CodexChat.ReadTurnEvent(eventsChat,ref eventOffset)==PilotTurnEvent.Completed,"partial line read after newline");
+        File.AppendAllText(eventsChat,"{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"error\":{\"message\":\"You’ve hit your usage limit.\",\"codex_error_info\":\"usage_limit_exceeded\"}}}\n");
+        Test(CodexChat.ReadTurnEvent(eventsChat,ref eventOffset)==PilotTurnEvent.LimitReached,"usage limit turn event");
+        File.AppendAllText(eventsChat,"{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"turn_id\":\"t3\"}}\n{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"error\":{\"message\":\"Too many requests\",\"codex_error_info\":\"other\"}}}\n");
+        Test(CodexChat.ReadTurnEvent(eventsChat,ref eventOffset)==PilotTurnEvent.LimitReached,"limit event wins over normal completion in one read");
+        File.AppendAllText(eventsChat,"{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"error\":{\"message\":\"workspace routing discovery failed\",\"codex_error_info\":\"other\"}}}\n");
+        Test(CodexChat.ReadTurnEvent(eventsChat,ref eventOffset)==PilotTurnEvent.Completed,"non-limit error completion still continues");
 
         // Chat list and the currently open chat from Codex's local SQLite state.
         var stateHome=Path.Combine(output,"pilot-state-home");
@@ -289,6 +317,49 @@ public sealed partial class MainWindow
         Test(store.ActiveIdentity()?.Id==activeProfile.Identity.Id && !night.WaitingReset && night.WaitNote==null,"reset resume state");
         Test(night.Events[0].Text.Contains("продолжение отправлено") && night.Events.Any(e=>e.Text.Contains("Лимит сброшен")),"resume journal: "+string.Join(" || ",night.Events.Select(e=>e.Text)));
 
+        // Autopilot watches the chat rollout: after a normal task_complete it sends the
+        // continuation again; a usage-limit task_complete requests an account switch.
+        nightDraft="";
+        SetQuota(activeProfile.Identity.Id,Snap(80,70));
+        SetQuota(others[0].Identity.Id,Snap(0,30));
+        SetQuota(others[1].Identity.Id,Snap(0,20));
+        pilotActiveChat=new PilotChatChoice(g2,"Подготовить инструменты для разработки…",new PilotChat(g2,latestChat,new FileInfo(latestChat).Length),true);
+        pilotWatchedChat=new PilotChat(g2,latestChat,new FileInfo(latestChat).Length);
+        pilotAwaitingCompletion=true;
+        int loopCalls=calls.Count,loopEvents=night.Events.Count;
+        var tick=DateTimeOffset.Now;
+        File.AppendAllText(latestChat,"{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"turn_id\":\"loop-1\"}}\n");
+        Test(PilotCompletionTick(tick) && pilotAutoContinuePending && !pilotAwaitingCompletion &&
+             pilotAutoContinueNext>tick && night.Events.Count>loopEvents &&
+             night.Events.Any(e=>e.Text.Contains("Codex завершил ход")) && calls.Count==loopCalls,"completed turn schedules auto continuation");
+        Test(!PilotCompletionTick(tick.AddSeconds(1)) && pilotAutoContinuePending && calls.Count==loopCalls,"auto continuation waits a short pause");
+        PilotAutoContinueCoreAsync(CancellationToken.None).GetAwaiter().GetResult();
+        Test(calls.Count==loopCalls+1 && calls[^1].Target==activeProfile.Identity.Id && calls[^1].Text=="Продолжи" && calls[^1].Thread==g2 &&
+             !pilotAutoContinuePending && pilotAwaitingCompletion &&
+             (pilotWatchedChat?.Offset??-1)==new FileInfo(latestChat).Length,"auto continuation sent into tracked chat");
+        int afterLoopEvents=night.Events.Count;
+        File.AppendAllText(latestChat,"{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"turn_id\":\"loop-2\"}}\n");
+        Test(PilotCompletionTick(tick.AddSeconds(10)) && pilotAutoContinuePending && night.Events.Count>afterLoopEvents,"autopilot keeps watching after auto continuation");
+        pilotAutoContinuePending=false;pilotAutoContinueNext=default;
+        pilotWatchedChat=new PilotChat(g2,latestChat,new FileInfo(latestChat).Length);
+        pilotAwaitingCompletion=true;pilotNeedsContinue=false;night.WaitingReset=false;night.WaitNote=null;pilotPendingReason=null;
+        int limitEvents=night.Events.Count,limitCalls=calls.Count;
+        File.AppendAllText(latestChat,"{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"error\":{\"message\":\"You’ve hit your usage limit.\",\"codex_error_info\":\"usage_limit_exceeded\"}}}\n");
+        Test(PilotCompletionTick(tick.AddSeconds(11)) && pilotLimitSwitchPending && pilotNeedsContinue && !pilotAwaitingCompletion &&
+             pilotPendingReason=="лимит" && night.Events.Count>limitEvents &&
+             night.Events.Any(e=>e.Text.Contains("лимит активного аккаунта исчерпан")) && calls.Count==limitCalls,"limit completion requests account switch");
+        Test(PilotCompletionTick(tick.AddSeconds(12)) && !pilotLimitSwitchPending,"limit completion handled once");
+        pilotNeedsContinue=false;pilotPendingReason=null;night.WaitingReset=false;night.WaitNote=null;
+
+        // A usage-limit event never picks the exhausted current account again, even if
+        // its cached quota still looks available; when nobody else is available Vault waits.
+        SetQuota(activeProfile.Identity.Id,Snap(80,80));
+        SetQuota(others[0].Identity.Id,Snap(0,40));
+        SetQuota(others[1].Identity.Id,Snap(0,40));
+        calls.Clear();
+        Test(!PilotSwitchCoreAsync(activeProfile.Identity.Id,"лимит исчерпан",CancellationToken.None,true).GetAwaiter().GetResult() &&
+             calls.Count==0 && night.WaitingReset && (night.WaitNote??"").Contains("Жду сброс"),"limit event does not repick current account");
+
         Click("Остановить");
         Test(!night.Running && !night.WaitingReset && night.WaitNote==null && NightTab.ToolTip as string=="Автопилот","manual stop");
         Test(!NightReading(activeProfile.Identity.Id,Snap(0,0)),"no reactions after stop");
@@ -296,6 +367,8 @@ public sealed partial class MainWindow
         nightPreviewOpen=null;nightDraft="";
         pilotRefreshHook=null;pilotSwitchHook=null;pilotChatHook=null;pilotAutoThreadHook=null;pilotThreadsHook=null;
         pilotNeedsContinue=false;pilotPendingReason=null;pilotWaitNext=default;pilotBroken.Clear();
+        pilotActiveChat=null;pilotWatchedChat=null;pilotAwaitingCompletion=false;pilotAutoContinuePending=false;
+        pilotLimitSwitchPending=false;pilotAutoContinueNext=default;pilotAdoptNext=default;
         options.NightChatId=savedChatId;options.NightChatTitle=savedChatTitle;
         options.Notices=savedNotices;options.Private=savedPrivate;PaintBell();
         night.Minutes=options.NightMinutes=previous;

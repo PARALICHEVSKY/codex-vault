@@ -17,6 +17,10 @@ public sealed partial class MainWindow
     private string? pilotPendingReason;
     private DateTimeOffset pilotWaitNext,pilotNextActiveCheck;
     private readonly HashSet<string> pilotBroken=new(StringComparer.Ordinal);
+    private PilotChatChoice? pilotActiveChat;
+    private PilotChat? pilotWatchedChat;
+    private bool pilotAwaitingCompletion,pilotAutoContinuePending,pilotLimitSwitchPending;
+    private DateTimeOffset pilotAutoContinueNext,pilotAdoptNext;
 
     private sealed record PilotChatChoice(string? ThreadId,string? Title,PilotChat? Rollout,bool Explicit);
     private sealed class PilotLoginExpiredException(string message):InvalidOperationException(message);
@@ -47,6 +51,13 @@ public sealed partial class MainWindow
         pilotWaitNext=default;
         night.WaitingReset=false;
         night.WaitNote=null;
+        pilotActiveChat=null;
+        pilotWatchedChat=null;
+        pilotAwaitingCompletion=false;
+        pilotAutoContinuePending=false;
+        pilotLimitSwitchPending=false;
+        pilotAutoContinueNext=default;
+        pilotAdoptNext=default;
     }
     private string PilotText=>PilotTextFor(nightDraft);
     private string PilotLabel(Profile? profile)=>profile==null?"Текущий аккаунт":NameFor(profile);
@@ -117,6 +128,7 @@ public sealed partial class MainWindow
     {
         if(!night.Running || locked || preview)return;
         if(operation!=null || pendingCheck!=null || pilotSwitching)return;
+        if(PilotCompletionTick(now))return;
         var active=store.ActiveIdentity()?.Id;
         var activeProfile=active==null?null:store.Data.Profiles.FirstOrDefault(p=>p.Identity.Id==active);
 
@@ -171,6 +183,80 @@ public sealed partial class MainWindow
         }
     }
 
+    // Watches the rollout of the chat that received the continuation. When Codex ends
+    // a turn normally, autopilot sends the continuation text again; when the turn ended
+    // because of a usage limit, it switches the account (or waits for the reset).
+    // Returns true when the tick handled a turn event and the regular quota logic should
+    // be skipped for this tick.
+    private bool PilotCompletionTick(DateTimeOffset now)
+    {
+        if(pilotLimitSwitchPending)
+        {
+            if(now<pilotWaitNext)return true;
+            var active=store.ActiveIdentity()?.Id;
+            if(active==null){pilotLimitSwitchPending=false;return false;}
+            pilotLimitSwitchPending=false;
+            BeginPilotSwitch(active,"лимит исчерпан",true);
+            return true;
+        }
+        if(pilotAutoContinuePending)
+        {
+            if(now<pilotAutoContinueNext)return false;
+            BeginPilotAutoContinue();
+            return true;
+        }
+        if(pilotWatchedChat is {} watch && pilotAwaitingCompletion)
+        {
+            long offset=watch.Offset;
+            var turn=CodexChat.ReadTurnEvent(watch.RolloutPath,ref offset);
+            if(offset!=watch.Offset)pilotWatchedChat=watch with{Offset=offset};
+            if(turn==PilotTurnEvent.LimitReached)
+            {
+                pilotAwaitingCompletion=false;
+                pilotLimitSwitchPending=true;
+                pilotNeedsContinue=true;
+                pilotPendingReason="лимит";
+                night.Log(now,"Codex сообщил, что лимит активного аккаунта исчерпан. Проверяю лимиты и переключаю аккаунт…");
+                RenderIfPilotPage();
+                return true;
+            }
+            if(turn==PilotTurnEvent.Completed)
+            {
+                pilotAwaitingCompletion=false;
+                if(!pilotNeedsContinue && !night.WaitingReset)
+                {
+                    pilotAutoContinuePending=true;
+                    pilotAutoContinueNext=now.AddSeconds(3);
+                    night.Log(now,$"Codex завершил ход в чате {PilotChatLogLabel(pilotActiveChat)}. Отправляю продолжение…");
+                    Say("Автопилот: Codex завершил ход, отправляю продолжение…");
+                    RenderIfPilotPage();
+                }
+                return true;
+            }
+        }
+        // No chat was resolved at Start (empty history) or its rollout was not found yet:
+        // adopt the last active chat as soon as one exists and watch it for completion.
+        if(!pilotAwaitingCompletion && !pilotAutoContinuePending && !pilotLimitSwitchPending && pilotWatchedChat==null)
+        {
+            if(now<pilotAdoptNext)return false;
+            pilotAdoptNext=now.AddSeconds(5);
+            var active=store.ActiveIdentity()?.Id;
+            var chat=ResolvePilotChat(active);
+            if(!string.IsNullOrEmpty(chat.ThreadId))
+            {
+                pilotActiveChat=chat;
+                if(chat.Rollout!=null && !string.IsNullOrEmpty(chat.Rollout.RolloutPath))
+                {
+                    pilotWatchedChat=new PilotChat(chat.ThreadId,chat.Rollout.RolloutPath,chat.Rollout.Offset);
+                    pilotAwaitingCompletion=true;
+                    night.Log(now,$"Автопилот следит за чатом {PilotChatLogLabel(chat)}.");
+                    RenderIfPilotPage();
+                }
+            }
+        }
+        return false;
+    }
+
     private void PilotHandleOperationError(Exception ex,int backoffSeconds)
     {
         if(ex is PilotLoginExpiredException)
@@ -217,6 +303,7 @@ public sealed partial class MainWindow
                         throw new InvalidOperationException("Не удалось подтвердить отправку продолжения в Codex. Проверь чат и отправь вручную или перезапусти автопилот.");
                 }
                 pilotNeedsContinue=false;pilotWaitNext=default;pilotNextActiveCheck=DateTimeOffset.UtcNow;
+                PilotWatchChat(chat,PilotWatchOffset(chat.Rollout));
                 night.Log(DateTimeOffset.Now,$"{PilotLabel(profile)} · продолжение отправлено в Codex.");
                 NightNotice($"{PilotLabel(profile)} · продолжаю задачу.");
                 RenderIfPilotPage();
@@ -232,6 +319,123 @@ public sealed partial class MainWindow
             }
             finally{pilotSwitching=false;RenderIfPilotPage();}
         },timeout);
+    }
+
+    // Sends the continuation text again after Codex finished a turn normally in the
+    // tracked chat, then keeps watching that chat for the next completion.
+    private void BeginPilotAutoContinue()
+    {
+        if(operation!=null || pendingCheck!=null || pilotSwitching || locked || !night.Running)return;
+        var timeout=TimeSpan.FromSeconds(120);
+        _ = Run("Автопилот: Codex завершил ход, отправляю продолжение…",async token=>
+        {
+            pilotSwitching=true;
+            try{await PilotAutoContinueCoreAsync(token);}
+            catch(OperationCanceledException)
+            {
+                if(night.Running)StopNight(DateTimeOffset.Now,"Автопилот остановлен: операция заняла слишком много времени.");
+                throw;
+            }
+            catch(Exception ex) when(ex is not OutOfMemoryException)
+            {
+                pilotAutoContinuePending=true;
+                pilotAutoContinueNext=DateTimeOffset.Now.AddSeconds(30);
+                PilotHandleOperationError(ex,30);
+            }
+            finally{pilotSwitching=false;RenderIfPilotPage();}
+        },timeout);
+    }
+
+    private async Task PilotAutoContinueCoreAsync(CancellationToken token)
+    {
+        var active=store.ActiveIdentity()?.Id;
+        var profile=NightProfiles().FirstOrDefault(p=>p.Identity.Id==active);
+        if(profile==null || !night.Selected.Contains(profile.Identity.Id) ||
+           !NightWatch.Available(profile.Quotas,DateTimeOffset.Now))
+        {
+            // The active account is not part of the selection or ran out of quota:
+            // the regular tick switches the account (or waits for the reset).
+            pilotAutoContinuePending=false;
+            if(profile!=null && night.Selected.Contains(profile.Identity.Id))pilotNeedsContinue=true;
+            return;
+        }
+        var choice=pilotActiveChat;
+        if(choice==null || string.IsNullOrEmpty(choice.ThreadId))
+        {
+            pilotAutoContinuePending=false;
+            return;
+        }
+        var rollout=PilotCurrentRollout(choice);
+        if(rollout==null || string.IsNullOrEmpty(rollout.RolloutPath))
+        {
+            // The rollout is not available to confirm delivery: let the regular
+            // continue flow reopen the chat and send the text.
+            pilotAutoContinuePending=false;
+            pilotNeedsContinue=true;
+            return;
+        }
+        RenderIfPilotPage();
+        if(preview)
+        {
+            if(pilotSwitchHook!=null)await pilotSwitchHook(profile.Identity.Id,PilotText,rollout,token);
+            PilotWatchChat(choice,rollout.Offset);
+            return;
+        }
+        var hwnd=PilotCodexWindow();
+        if(hwnd==IntPtr.Zero)
+        {
+            Say("Автопилот: открываю Codex в чате…");
+            await LaunchCodexAtChatAsync(rollout.ThreadId,token);
+        }
+        else
+        {
+            CodexInput.MaximizeAndFocus(hwnd);
+            await Task.Delay(400,token);
+        }
+        token.ThrowIfCancellationRequested();
+        long before=CodexChat.CurrentLength(rollout.RolloutPath);
+        Say("Автопилот: отправляю продолжение в Codex…");
+        if(!await SendPilotContinuationAsync(new PilotChat(rollout.ThreadId,rollout.RolloutPath,before),PilotText,token,600))
+            throw new InvalidOperationException("Не удалось подтвердить отправку продолжения в Codex. Проверь чат и отправь вручную или перезапусти автопилот.");
+        long watchOffset=CodexChat.UserMessageOffsetSince(rollout.RolloutPath,before)??before;
+        PilotWatchChat(choice with{Rollout=new PilotChat(rollout.ThreadId,rollout.RolloutPath,watchOffset)},watchOffset);
+        pilotWaitNext=default;
+        pilotNextActiveCheck=DateTimeOffset.UtcNow;
+        night.Log(DateTimeOffset.Now,$"Продолжение отправлено в чат {PilotChatLogLabel(choice)}. Задача выполняется.");
+        RenderIfPilotPage();
+    }
+
+    private PilotChat? PilotCurrentRollout(PilotChatChoice chat)
+    {
+        if(string.IsNullOrEmpty(chat.ThreadId))return null;
+        if(preview)
+        {
+            var hookChat=pilotChatHook?.Invoke();
+            return hookChat!=null && string.Equals(hookChat.ThreadId,chat.ThreadId,StringComparison.OrdinalIgnoreCase)
+                ?hookChat:chat.Rollout;
+        }
+        var path=chat.Rollout?.RolloutPath;
+        if(!string.IsNullOrEmpty(path) && File.Exists(path))
+            return new PilotChat(chat.ThreadId,path,CodexChat.CurrentLength(path));
+        var info=CodexState.FindThread(CodexClient.Home,chat.ThreadId);
+        return CodexChat.FindRollout(CodexClient.Home,chat.ThreadId,info?.RolloutPath);
+    }
+
+    private static long PilotWatchOffset(PilotChat? rollout)
+    {
+        if(rollout==null || string.IsNullOrEmpty(rollout.RolloutPath))return 0;
+        return CodexChat.UserMessageOffsetSince(rollout.RolloutPath,rollout.Offset)??rollout.Offset;
+    }
+
+    private void PilotWatchChat(PilotChatChoice chat,long offset)
+    {
+        pilotActiveChat=chat;
+        pilotWatchedChat=chat.Rollout!=null && !string.IsNullOrEmpty(chat.ThreadId) && !string.IsNullOrEmpty(chat.Rollout.RolloutPath)
+            ?new PilotChat(chat.ThreadId,chat.Rollout.RolloutPath,offset):null;
+        pilotAwaitingCompletion=pilotWatchedChat!=null;
+        pilotAutoContinuePending=false;
+        pilotLimitSwitchPending=false;
+        pilotAdoptNext=default;
     }
 
     private void BeginPilotStart()
@@ -323,23 +527,26 @@ public sealed partial class MainWindow
                 throw new InvalidOperationException("Не удалось подтвердить отправку продолжения в Codex. Проверь чат и отправь вручную или перезапусти автопилот.");
             night.Log(DateTimeOffset.Now,$"Продолжение отправлено в чат {PilotChatLogLabel(chat)}. Задача выполняется.");
             NightNotice($"{PilotLabel(target)} · продолжаю задачу в чате {PilotChatLogLabel(chat)}.");
+            PilotWatchChat(chat,PilotWatchOffset(chat.Rollout));
         }
         else
         {
             night.Log(DateTimeOffset.Now,$"Активный аккаунт: {PilotLabel(target)}. Чат: {PilotChatLogLabel(chat)}. Напишите задачу в Codex.");
+            PilotWatchChat(chat,0);
         }
+        pilotPendingReason=null;
         pilotNextActiveCheck=DateTimeOffset.UtcNow;
         RenderIfPilotPage();
     }
 
-    private void BeginPilotSwitch(string activeId,string reason)
+    private void BeginPilotSwitch(string activeId,string reason,bool limitEvent=false)
     {
         if(operation!=null || pendingCheck!=null || pilotSwitching || locked || !night.Running)return;
         var timeout=TimeSpan.FromSeconds(180+night.Selected.Count*25);
         _ = Run("Автопилот: проверяю лимиты и вход выбранных аккаунтов…",async token=>
         {
             pilotSwitching=true;
-            try{await PilotSwitchCoreAsync(activeId,reason,token);}
+            try{await PilotSwitchCoreAsync(activeId,reason,token,limitEvent);}
             catch(OperationCanceledException)
             {
                 if(night.Running)StopNight(DateTimeOffset.Now,"Автопилот остановлен: операция заняла слишком много времени.");
@@ -464,12 +671,24 @@ public sealed partial class MainWindow
         return new PilotChatChoice(autoId,autoInfo?.Title??"",RolloutFor(autoId,autoInfo?.RolloutPath),false);
     }
 
-    internal async Task<bool> PilotSwitchCoreAsync(string? currentActiveId,string reason,CancellationToken token)
+    internal async Task<bool> PilotSwitchCoreAsync(string? currentActiveId,string reason,CancellationToken token,bool limitEvent=false)
     {
         var now=DateTimeOffset.Now;
         var profiles=NightProfiles().Where(p=>night.Selected.Contains(p.Identity.Id)).ToList();
         if(profiles.Count==0){StopNight(now,"Выбранных профилей больше нет.");return false;}
 
+        // Codex reported a usage-limit completion: refresh the active account's quota so
+        // the reset time is known, then never pick it again for this switch.
+        if(limitEvent && !preview && currentActiveId!=null && schedule.PauseUntil<=DateTimeOffset.UtcNow)
+        {
+            try
+            {
+                using var cts=CancellationTokenSource.CreateLinkedTokenSource(token);
+                cts.CancelAfter(TimeSpan.FromSeconds(15));
+                await CheckAccount(currentActiveId,cts.Token);
+            }
+            catch(Exception ex) when(ex is not OutOfMemoryException && !token.IsCancellationRequested){}
+        }
         await PilotPrepareCandidatesAsync(profiles,currentActiveId,token);
 
         profiles=NightProfiles().Where(p=>night.Selected.Contains(p.Identity.Id)).ToList();
@@ -477,6 +696,7 @@ public sealed partial class MainWindow
         var order=usable.Select(p=>(p.Identity.Id,(QuotaSnapshot?)p.Quotas)).ToList();
         var after=DateTimeOffset.Now;
         var nextId=NightWatch.NextAvailable(order,currentActiveId,after);
+        if(limitEvent && nextId==currentActiveId)nextId=null;
         if(nextId==null)
         {
             if(order.Count==0)
@@ -532,8 +752,10 @@ public sealed partial class MainWindow
         }
 
         pilotNeedsContinue=false;
+        pilotPendingReason=null;
         pilotWaitNext=default;
         pilotNextActiveCheck=DateTimeOffset.UtcNow;
+        if(!preview)PilotWatchChat(chat,PilotWatchOffset(chat.Rollout));
         var done=DateTimeOffset.Now;
         night.Log(done,sameAccount
             ?$"{PilotLabel(target)} · лимит сброшен, продолжение отправлено в Codex."
@@ -674,7 +896,7 @@ public sealed partial class MainWindow
         return IntPtr.Zero;
     }
 
-    private async Task<bool> SendPilotContinuationAsync(PilotChat? chat,string text,CancellationToken token)
+    private async Task<bool> SendPilotContinuationAsync(PilotChat? chat,string text,CancellationToken token,int firstDelayMs=6000)
     {
         if(preview)return true;
         if(chat!=null && (string.IsNullOrEmpty(chat.RolloutPath) || !File.Exists(chat.RolloutPath)))chat=null;
@@ -683,7 +905,7 @@ public sealed partial class MainWindow
             token.ThrowIfCancellationRequested();
             var hwnd=PilotCodexWindow();
             if(hwnd==IntPtr.Zero){await Task.Delay(800,token);continue;}
-            if(attempt==0)await Task.Delay(6000,token);
+            if(attempt==0 && firstDelayMs>0)await Task.Delay(firstDelayMs,token);
             CodexInput.MaximizeAndFocus(hwnd);
             await Task.Delay(350,token);
             hwnd=PilotCodexWindow();
@@ -761,14 +983,14 @@ public sealed partial class MainWindow
         }
         if(running)
         {
-            Explain("Следит за лимитом активного аккаунта. Когда лимит закончится, Vault сам переключит вход, откроет выбранный чат в Codex и отправит продолжение — задача не остановится.",Brushes.White,0);
+            Explain("Следит за чатом и лимитом активного аккаунта. Когда Codex завершит ход, Vault снова отправит продолжение в тот же чат. Когда лимит закончится, Vault сам переключит вход, откроет выбранный чат в Codex и отправит продолжение — задача не остановится.",Brushes.White,0);
             Explain("Ход работы виден в журнале ниже. Vault можно свернуть в трей; компьютер и Codex должны оставаться включёнными, Windows — разблокированной, а Vault — открытым.",VaultArt.Paint("C1D4D9"),7);
             if(night.WaitingReset)
                 Explain(night.WaitNote??"Все выбранные аккаунты упёрлись в лимит. Жду сброс.",Brushes.Wheat,8);
         }
         else
         {
-            Explain("Автопилот сам продолжает задачу в Codex, когда на активном аккаунте заканчивается лимит. Выберите аккаунты, чат и время и нажмите «Начать» — Vault сразу переключится на следующий доступный выбранный аккаунт, откроет Codex в выбранном чате (или в последнем активном) и сразу отправит туда продолжение.",Brushes.White,0);
+            Explain("Автопилот сам продолжает задачу в Codex: когда Codex завершает ход, Vault снова отправляет «Продолжи» (или ваш текст), а когда на активном аккаунте заканчивается лимит — переключает аккаунт. Выберите аккаунты, чат и время и нажмите «Начать» — Vault сразу переключится на следующий доступный выбранный аккаунт, откроет Codex в выбранном чате (или в последнем активном) и сразу отправит туда продолжение.",Brushes.White,0);
             Explain("Когда лимит закончится, Vault закроет Codex, войдёт в следующий выбранный аккаунт, снова откроет тот же чат и отправит в него продолжение (по умолчанию «Продолжи»). Когда аккаунты закончатся, автопилот дождётся ближайшего сброса лимита и продолжит. Если доступного следующего аккаунта нет, Vault останется на текущем.",VaultArt.Paint("C1D4D9"),7);
             Explain("Vault можно свернуть в трей. Компьютер и Codex должны оставаться включёнными, Windows — разблокированной (не блокируйте экран и отключите спящий режим). Не переключайте аккаунты вручную во время работы автопилота.",VaultArt.Paint("C1D4D9"),5);
         }
