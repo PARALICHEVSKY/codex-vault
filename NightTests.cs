@@ -155,7 +155,7 @@ public sealed partial class MainWindow
         Test(Find<TextBlock>(Extra).Any(t=>t.Text.Contains("Чат для продолжения")) &&
              Find<TextBlock>(Extra).SelectMany(t=>t.Inlines.OfType<System.Windows.Documents.Run>())
                  .Any(r=>r.Text.Contains("Подготовить инструменты для разработки…")) &&
-             Find<TextBlock>(Extra).Any(t=>t.Text.Contains("Vault откроет этот чат")),"chosen chat card");
+             Find<TextBlock>(Extra).Any(t=>t.Text.Contains("сразу отправит продолжение в этот чат")),"chosen chat card");
         Shot("chat-chosen");
 
         bool HasDefaultHint()=>Find<TextBlock>(Extra).Where(t=>t.IsVisible)
@@ -211,14 +211,16 @@ public sealed partial class MainWindow
         SetQuota(others[0].Identity.Id,Snap(70,75));
         SetQuota(others[1].Identity.Id,Snap(0,30));
         PilotStartCoreAsync(CancellationToken.None).GetAwaiter().GetResult();
-        Test(calls.Count==1 && calls[0].Target==others[0].Identity.Id && calls[0].Text=="" && calls[0].Thread==g2 &&
-             store.ActiveIdentity()?.Id==others[0].Identity.Id,"start switches to next selected account and chosen chat");
+        Test(calls.Count==1 && calls[0].Target==others[0].Identity.Id && calls[0].Text==nightDraft && calls[0].Thread==g2 &&
+             store.ActiveIdentity()?.Id==others[0].Identity.Id,"start switches account and immediately continues chosen chat");
         AtomicFile.Write(store.AuthPath,activeProfile.Auth);Refresh();calls.Clear();
         SetQuota(activeProfile.Identity.Id,Snap(80,80));
         SetQuota(others[0].Identity.Id,Snap(0,30));
         SetQuota(others[1].Identity.Id,Snap(0,20));
         PilotStartCoreAsync(CancellationToken.None).GetAwaiter().GetResult();
-        Test(calls.Count==0 && store.ActiveIdentity()?.Id==activeProfile.Identity.Id,"start stays when no other account is available");
+        Test(calls.Count==1 && calls[0].Target==activeProfile.Identity.Id && calls[0].Text==nightDraft && calls[0].Thread==g2 &&
+             store.ActiveIdentity()?.Id==activeProfile.Identity.Id,"start stays on current account and continues chosen chat");
+        calls.Clear();
 
         var firstBlock=Snap(0,45);
         SetQuota(activeProfile.Identity.Id,firstBlock);

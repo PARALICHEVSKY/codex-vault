@@ -33,8 +33,8 @@ public sealed partial class MainWindow
             title.Inlines.Add(new System.Windows.Documents.Run(suffix){FontSize=13,FontWeight=FontWeights.Normal,Foreground=Subtle});
         body.Children.Add(title);
         var summary=Caption(hidden?"Чат скрыт в режиме приватности":chosen
-            ?"Vault откроет этот чат в Codex после переключения аккаунта."
-            :"Vault продолжит чат, который открыт в Codex сейчас (или последний активный). Можно выбрать конкретный чат.",13,Subtle);
+            ?"«Начать» сразу отправит продолжение в этот чат; после каждого переключения аккаунта Vault снова откроет его и повторит отправку."
+            :"При «Начать» Vault откроет Codex в этом чате, чтобы вы написали задачу; продолжение отправится после смены аккаунта. Можно выбрать конкретный чат.",13,Subtle);
         summary.Margin=new Thickness(0,3,0,0);body.Children.Add(summary);
         bar.Children.Add(body);
         var card=Tile(bar,new Thickness(17,12,16,12));card.Margin=new Thickness(0,6,0,0);return card;
