@@ -129,29 +129,135 @@ public sealed partial class MainWindow
         options.LastWelcome=version;SaveOptions();
         if(first&&!force){Tour(0);return;}
         GuidePanel("Codex Vault   /   "+version,"Что нового",
-            "Vault установлен в Windows. Открывай его из меню «Пуск». Профили, история и настройки остались в прежней папке.",
-            "Посмотреть",()=>Tour(0));
+            "Обзор показывает активный профиль. В Автопилоте можно запланировать сообщение с картинками. В разделе «Обучение» выбери тему для пошаговой подсказки.",
+            "Посмотреть",()=>OpenExtra(6));
     }
-    private void GuidePanel(string tag,string heading,string body,string next,Action step){
-        heading=T(heading);body=T(body);
+    private void GuidePanel(string tag,string heading,string body,string next,Action? step,int? tour=null){
         var stack=new StackPanel();
-        stack.Children.Add(Caption(tag,13,Accent,true));
-        var title=Caption(heading,24,null,true);title.Margin=new Thickness(0,8,0,8);stack.Children.Add(title);
-        var text=Caption(body,15,Subtle);text.TextWrapping=TextWrapping.Wrap;text.LineHeight=23;stack.Children.Add(text);
+        var header=new DockPanel();
+        var progress=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        if(tour is int index){
+            for(int i=0;i<(currentLesson?.Steps.Length??2);i++)progress.Children.Add(new Border{
+                CornerRadius=new CornerRadius(2),Width=28,Height=4,Background=Accent,
+                Opacity=i<=(currentLesson==null?index:lessonIndex)?1:.18,Margin=new Thickness(4,0,0,0)});
+            DockPanel.SetDock(progress,Dock.Right);header.Children.Add(progress);
+        }
+        header.Children.Add(Caption(tag,13,Accent,true));stack.Children.Add(header);
+        var title=Caption(T(heading),23,null,true);title.Margin=new Thickness(0,8,0,8);stack.Children.Add(title);
+        var text=Caption(T(body),15,Subtle);text.TextWrapping=TextWrapping.Wrap;text.LineHeight=22;stack.Children.Add(text);
+        if(tour!=null){
+            tourHint=Caption("",14,null);tourHint.TextWrapping=TextWrapping.Wrap;tourHint.LineHeight=21;
+            tourHint.Margin=new Thickness(0,10,0,0);stack.Children.Add(tourHint);
+        }
         var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,20,0,0)};
-        row.Children.Add(PageAction("Закрыть",CloseSurface));
-        var go=PageAction(next,()=>{CloseSurface();step();},true);go.Margin=new Thickness(10,0,0,0);row.Children.Add(go);
-        stack.Children.Add(row);Surface(stack,false);go.Focus();
+        if(currentLesson is {} lesson && lessonIndex>0){
+            int back=lessonIndex-1;
+            row.Children.Add(PageAction("Назад",()=>{CloseSurface();StartLesson(lesson,back);}));
+        }
+        else if(tour==1)row.Children.Add(PageAction("Назад",()=>{CloseSurface();Tour(0);}));
+        else row.Children.Add(PageAction("Закрыть",CloseSurface));
+        var go=PageAction(next,()=>{CloseSurface();step?.Invoke();},true);
+        go.Margin=new Thickness(10,0,0,0);row.Children.Add(go);
+        stack.Children.Add(row);Surface(stack,false,tour!=null);
+        if(tour!=null)BeginTourFocus(tour.Value);
+        go.Focus();
     }
+
     private void Tour(int n){
         if(locked||operation!=null||Overlay.IsVisible||mini)return;
-        SetView(n!=1);
-        var step=n switch{
-            0=>("Твой обзор","Два кольца показывают остаток за пять часов и неделю. Кнопка рядом с сортировкой открывает редактор блоков.","Далее"),
-            1=>("Профили","В списке слева выбери профиль, чтобы увидеть его замеры. «Скрыть» заменяет личные данные и размывает подписи.","Далее"),
-            _=>("Быстрые действия",ShortcutLabel("Нажми Ctrl+K для поиска команд. В настройках виджета выбери Vault Island и включи показ поверх окон."),"Попробовать")
-        };
-        GuidePanel($"{n+1}   /   3",step.Item1,step.Item2,step.Item3,()=>{if(n==2)OpenCommands(this,new());else Tour(n+1);});
+        SetView(n==0);
+        if(n==0){
+            SummaryView.ScrollToTop();
+            GuidePanel("1  /  2","Остаток лимитов",
+                "Левое кольцо показывает остаток на 5 часов, правое — на неделю. Под процентами указано время сброса.",
+                "Далее",()=>Tour(1),0);
+        }else{
+            GuidePanel("2  /  2","Профили",store.Data.Profiles.Count==0
+                ?"Нажми «Добавить аккаунт» и войди через браузер. Профиль появится в списке слева."
+                :ProfileList.Items.Count==0?"Список пуст. Проверь поиск и выбранную группу, чтобы увидеть профили."
+                :"Выбери профиль слева, чтобы увидеть его лимиты и историю расхода.",
+                "Готово",null,1);
+        }
+    }
+
+    private TextBlock? tourHint;
+    private Brush? priorShade;
+    private int tourStep;
+    private (Rect Primary,Rect Secondary,Size Bounds)? tourBounds;
+
+    private void BeginTourFocus(int step){
+        tourStep=step;
+        priorShade=Overlay.Background;
+        Overlay.Background=Brushes.Transparent;
+        TourLayer.Visibility=Visibility.Visible;
+        Sheet.Width=420;
+        Sheet.HorizontalAlignment=HorizontalAlignment.Left;
+        Sheet.VerticalAlignment=VerticalAlignment.Top;
+        Sheet.RenderTransform=new TranslateTransform();
+        Overlay.LayoutUpdated+=UpdateTourFocus;
+        UpdateLayout();
+        UpdateTourFocus(null,EventArgs.Empty);
+    }
+
+    private void EndTourFocus(){
+        if(tourHint==null)return;
+        Overlay.LayoutUpdated-=UpdateTourFocus;
+        Workspace.IsHitTestVisible=true;
+        Overlay.Background=priorShade;priorShade=null;
+        TourLayer.Visibility=Visibility.Collapsed;
+        TourOutline.Data=TourGlow.Data=TourShade.Data=null;
+        tourBounds=null;tourHint=null;
+        if(currentLesson!=null){currentLesson=null;MoreActions.IsChecked=previousAddMenu;}
+    }
+
+    private void UpdateTourFocus(object? sender,EventArgs args){
+        if(tourHint==null||!Overlay.IsVisible||!Overlay.IsArrangeValid)return;
+        var bounds=Overlay.RenderSize;
+        Rect Highlight(FrameworkElement element,double padding){
+            if(!element.IsVisible||element.ActualWidth<1||element.ActualHeight<1)return Rect.Empty;
+            var rect=new Rect(element.TranslatePoint(new Point(),Overlay),element.RenderSize);
+            rect.Inflate(padding,padding);
+            if(element==DeckButton && rect.Bottom>SummaryView.TranslatePoint(new Point(0,SummaryView.ActualHeight),Overlay).Y)return Rect.Empty;
+            rect.Intersect(new Rect(new Point(),bounds));
+            return rect;
+        }
+        bool overview=tourStep==0;
+        FrameworkElement target=overview?TourDials:store.Data.Profiles.Count==0?MoreActions:
+            ProfileList.Items.Count==0?TourFilters:ProfileList;
+        if(currentLesson!=null)target=currentLesson.Steps[lessonIndex].Target();
+        var primary=Highlight(target,6);
+        var secondary=currentLesson==null?Highlight(overview?DeckButton:Privacy,4):Rect.Empty;
+        if(primary.IsEmpty)return;
+        if(currentLesson!=null)overview=primary.Left>bounds.Width-primary.Right;
+        var layout=(primary,secondary,bounds);
+        if(tourBounds!=layout){
+            tourBounds=layout;
+            var cutouts=new GeometryGroup();
+            cutouts.Children.Add(new RectangleGeometry(primary,16,16));
+            if(!secondary.IsEmpty)cutouts.Children.Add(new RectangleGeometry(secondary,12,12));
+            cutouts.Freeze();
+            var shade=new CombinedGeometry(GeometryCombineMode.Exclude,new RectangleGeometry(new Rect(new Point(),bounds)),cutouts);
+            shade.Freeze();
+            TourShade.Data=shade;
+            TourOutline.Data=TourGlow.Data=cutouts;
+            tourHint.Visibility=secondary.IsEmpty?Visibility.Collapsed:Visibility.Visible;
+            tourHint.Text=T(overview?"Кнопка рядом с сортировкой открывает редактор блоков обзора."
+                :options.Private?"Кнопка «Показать» вверху вернёт имена и адреса почты."
+                :"Кнопка «Скрыть» вверху прячет имена и адреса почты.");
+            double room=overview?primary.Left:bounds.Width-primary.Right;
+            Sheet.Width=Math.Clamp(room-44,300,420);
+        }
+        // Keep the card beside the primary target and below any toolbar highlight.
+        double x=overview?primary.Left-Sheet.ActualWidth-22:primary.Right+22;
+        double y=Math.Max(88,primary.Top+(primary.Height-Sheet.ActualHeight)/2);
+        if(overview&&!secondary.IsEmpty)y=Math.Min(y,secondary.Top-Sheet.ActualHeight-20);
+        if(currentLesson!=null && Math.Max(primary.Left,bounds.Width-primary.Right)<Sheet.ActualWidth+36){
+            x=primary.Left+(primary.Width-Sheet.ActualWidth)/2;
+            y=primary.Top>bounds.Height-primary.Bottom?primary.Top-Sheet.ActualHeight-20:primary.Bottom+20;
+        }
+        var offset=(TranslateTransform)Sheet.RenderTransform;
+        offset.X=Math.Clamp(x-14,0,Math.Max(0,bounds.Width-Sheet.ActualWidth-28));
+        offset.Y=Math.Clamp(y-14,0,Math.Max(0,bounds.Height-Sheet.ActualHeight-28));
     }
     private void DemoPicture(){
         if(preview||locked)return;

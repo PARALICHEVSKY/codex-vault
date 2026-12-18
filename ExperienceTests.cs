@@ -88,7 +88,59 @@ public sealed partial class MainWindow
         SetLanguage(true);Shot("english");Test(CurrentPage.Text=="Overview"&&PrivacyText.Text=="Hide","English");
         Test(StaticLabels.Values.All(v=>T(v)!=v),"English XAML labels: "+string.Join(",",StaticLabels.Values.Where(v=>T(v)==v)));
         SetLanguage(false);UpdateLayout();Test(CurrentPage.Text=="Обзор","restore language");
-        Tour(0);Test(Overlay.IsVisible,"tour open");CloseSurface();
+        var shade=Overlay.Background;
+        void FollowTour(string label){
+            var row=(StackPanel)((StackPanel)Sheet.Child!).Children[^1];
+            var action=row.Children.OfType<Button>().Single(b=>Equals(b.Content,T(label)));
+            action.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            UpdateLayout();
+        }
+        void CheckTour(int step){
+            UpdateLayout();
+            Test(!Workspace.IsHitTestVisible&&Overlay.IsVisible&&TourLayer.IsVisible&&tourBounds!=null&&tourStep==step,"tour step "+step);
+            var card=new Rect(Sheet.TranslatePoint(new Point(),Overlay),Sheet.RenderSize);
+            var targets=tourBounds!.Value;
+            Test(!card.IntersectsWith(targets.Primary)&&!card.IntersectsWith(targets.Secondary),"tour overlap "+step);
+            Test(new Rect(new Point(),Overlay.RenderSize).Contains(card),"tour outside window");
+            Test(!TourShade.Data.FillContains(new Point(targets.Primary.Left+20,targets.Primary.Top+20)),"highlight covered");
+        }
+        Tour(0);CheckTour(0);Shot("tour-overview");
+        FollowTour("Далее");CheckTour(1);Shot("tour-profiles");
+        FollowTour("Назад");CheckTour(0);
+        Width=930;Height=610;UpdateLayout();CheckTour(0);
+        FollowTour("Далее");CheckTour(1);Shot("tour-small");
+        FollowTour("Готово");
+        Test(!Overlay.IsVisible&&Sheet.Child==null&&Workspace.IsEnabled&&Workspace.IsHitTestVisible&&Overlay.Background==shade&&!TourLayer.IsVisible,"tour ends without command palette");
+        SetLanguage(true);Tour(0);CheckTour(0);FollowTour("Далее");CheckTour(1);FollowTour("Готово");SetLanguage(false);
+        Test(!Overlay.IsVisible,"English tour ends without commands");
+        var sampleProfiles=store.Data.Profiles.ToList();
+        try{
+            store.Data.Profiles.Clear();Refresh();Tour(0);CheckTour(0);
+            FollowTour("Далее");CheckTour(1);
+            Test(tourBounds!.Value.Primary.Contains(MoreActions.TranslatePoint(new Point(),Overlay)),"empty tour highlights add");
+            Shot("tour-empty");CloseSurface();
+        }finally{
+            store.Data.Profiles.AddRange(sampleProfiles);Refresh();
+        }
+        Width=1920;Height=1080;UpdateLayout();
+        foreach(var size in new[]{(1456,940),(930,610)}){
+            Width=size.Item1;Height=size.Item2;UpdateLayout();ResizeBoard();OpenExtra(6);UpdateLayout();
+            Shot("learning-"+size.Item1);
+            Test(LearnTab.IsVisible&&LearnTab.TranslatePoint(new Point(),Stage).Y>NightTab.TranslatePoint(new Point(0,NightTab.ActualHeight),Stage).Y-1,"learning footer");
+            foreach(var topic in Lessons()){
+                StartLesson(topic,0);
+                for(int i=0;i<topic.Steps.Length;i++){
+                    try{CheckTour(2);}catch(Exception ex){throw new InvalidOperationException($"{topic.Title} {i} {size} {ex.Message} {tourBounds} at {Sheet.TranslatePoint(new Point(),Overlay)}",ex);}
+                    if(i==1&&topic==currentLesson&&topic.Steps[i].Target()==LoginChoice)Shot("learn-add-"+size.Item1);
+                    FollowTour(i==topic.Steps.Length-1?"Готово":"Далее");
+                }
+                Test(page==6&&!Overlay.IsVisible&&currentLesson==null,"lesson finish");
+            }
+        }
+        Width=1456;Height=940;UpdateLayout();ResizeBoard();OpenExtra(5);Shot("autopilot-timer");
+        VerifyTimer(output,capture);
+        SetView(true);Shot("active-profile");
+        Width=1920;Height=1080;UpdateLayout();
         string file=Path.Combine(output,"demo-16x9.png");
         RenderDemo(file,prior with{Skin=7,Scene=3},true);
         using(var stream=File.OpenRead(file)){
@@ -100,6 +152,6 @@ public sealed partial class MainWindow
         options.MotionFile=null;ApplyTheme();Test(AnimationFrame.Source==null&&movie==null,"gif released");
         (Width,Height,options.CustomPalette,options.Private,options.BoardLayout,options.KeyMap,options.UiScale,options.English)=original;
         bool custom=options.CustomPalette;UsePreset(prior);options.CustomPalette=custom;ApplyTheme();FitScale();ResizeBoard();Refresh();SetView(true);UpdateLayout();
-        File.WriteAllText(Path.Combine(output,"experience.txt"),"PASS: Island default, explicit card preference, positioning, window movement, buttons, themes, deck, privacy, shortcuts, scale, localization, tour, synthetic 16:9 export, GIF");
+        File.WriteAllText(Path.Combine(output,"experience.txt"),"PASS: Island default, explicit card preference, positioning, window movement, buttons, themes, deck, privacy, shortcuts, scale, localization, two-step tour, no auto-open commands, empty tour, synthetic 16:9 export, GIF");
     }
 }

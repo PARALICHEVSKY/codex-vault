@@ -41,25 +41,28 @@ public sealed partial class MainWindow
 
     private void ShowSuggestion(List<Profile> profiles)
     {
-        var best=Suggested(profiles);
-        bool current=best!=null && best.Identity.Id==activeId;
-        HeroLabel.Text=T(best==null?"РЕКОМЕНДАЦИЯ   VAULT":current?"АКТИВНЫЙ   ПРОФИЛЬ":"РЕКОМЕНДАЦИЯ   VAULT");
-        Suggestion.Text=best==null?(T(profiles.Count==0?"Нет профилей":"Нет рекомендации")):NameFor(best);
+        // A higher reserve never changes the identity of the current login.
+        var active=profiles.FirstOrDefault(p=>p.Identity.Id==activeId)
+            ??store.Data.Profiles.FirstOrDefault(p=>p.Identity.Id==activeId);
+        bool empty=store.Data.Profiles.Count==0;
+        HeroLabel.Text=T("АКТИВНЫЙ   ПРОФИЛЬ");
+        Suggestion.Text=active==null?T(empty?"Нет профилей":"Нет активного входа"):NameFor(active);
         FitSuggestion();
         Suggestion.ToolTip=Suggestion.Text;
-        BlurIdentity(Suggestion,best!=null);
-        SuggestionNote.Text=best==null
-            ? (profiles.Count==0?"Добавь профиль или измени фильтр.":"Нет двух свежих лимитов с доступным остатком.")
-            : $"{(current?"Уже активен":"Лучший запас")}  ·  5 ч {best.Quotas!.Windows.Short!.Remaining:0.#}%  ·  неделя {best.Quotas.Windows.Long!.Remaining:0.#}%";
-        SuggestionNote.ToolTip="Сравниваем меньший остаток из двух свежих лимитов. При равенстве остаётся активный профиль.";
-        if(options.English)SuggestionNote.Text=best==null?(profiles.Count==0?"Add a profile or change filters.":"No recent pair of available limits."):$"{(current?"Already active":"Best balance")}  ·  5h {best.Quotas!.Windows.Short!.Remaining:0.#}%  ·  week {best.Quotas.Windows.Long!.Remaining:0.#}%";
-        DialShort.Update(best?.Quotas?.Windows.Short,T("5 часов"));
-        DialLong.Update(best?.Quotas?.Windows.Long,T("Неделя"));
+        BlurIdentity(Suggestion,active!=null);
+        var quota=active!=null&&!Old(active)?active.Quotas:null;
+        static string Pct(double? value)=>value.HasValue?$"{value:0.#}%":"—";
+        SuggestionNote.Text=active==null
+            ?(options.English?"Add a profile or check the filters.":"Добавь профиль или проверь фильтры.")
+            :quota==null?T("Нет свежих данных")
+            :$"{T("5 часов")}  {Pct(quota.Windows.Short?.Remaining)}    ·    {T("Неделя")}  {Pct(quota.Windows.Long?.Remaining)}";
+        SuggestionNote.ToolTip=null;
+        DialShort.Update(quota?.Windows.Short,T("5 часов"));
+        DialLong.Update(quota?.Windows.Long,T("Неделя"));
         SuggestionButton.IsEnabled=operation==null;
-        bool add=best==null && profiles.Count==0;
-        SuggestionLabel.Text=T(add?"Добавить аккаунт":best==null?"Диагностика":current?"Открыть профиль":"Выбрать профиль");
-        SuggestionSymbol.Text=add?"\uE710":"\uE72A";
-        SuggestionButton.Tag=best?.Identity.Id;
+        SuggestionLabel.Text=T(empty?"Добавить аккаунт":active==null?"Аккаунты":"Открыть профиль");
+        SuggestionSymbol.Text=empty?"\uE710":"\uE72A";
+        SuggestionButton.Tag=active?.Identity.Id;
     }
 
     private void FitSuggestion(object? sender=null,SizeChangedEventArgs? e=null)
@@ -76,14 +79,13 @@ public sealed partial class MainWindow
     private void SelectSuggested(object sender,RoutedEventArgs e)
     {
         if(locked || operation!=null)return;
-        var best=Suggested(ProfileList.Items.Cast<ProfileRow>().Select(r=>r.Profile));
-        if(best==null && SuggestionButton.Tag==null)
-        {
-            if(ProfileList.Items.Count==0)AddFromBoard(sender,e);else OpenExtra(2);
-            return;
+        if(store.Data.Profiles.Count==0){AddFromBoard(sender,e);return;}
+        if(SuggestionButton.Tag is string id && id==activeId){
+            if(!ProfileList.Items.Cast<ProfileRow>().Any(r=>r.Profile.Identity.Id==id)){
+                group=null;Search.Clear();
+            }
+            Refresh(id);
         }
-        if(best==null || !Equals(SuggestionButton.Tag,best.Identity.Id)){RenderOverview();return;}
-        Refresh(best.Identity.Id);
         SetView(false);
     }
 

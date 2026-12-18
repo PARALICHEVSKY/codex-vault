@@ -932,6 +932,7 @@ public sealed partial class MainWindow
 
     private void StartNight()
     {
+        if(messageSending!=null){Say("Дождись завершения отправки по таймеру.");return;}
         if(locked || night.Running || operation!=null)return;
         night.Retain(NightProfiles().Select(p=>p.Identity.Id));
         if(night.Selected.Count==0){RenderExtra();return;}
@@ -1033,6 +1034,7 @@ public sealed partial class MainWindow
         intro.Children.Add(controls);
         hero.Children.Add(intro);
         Extra.Children.Add(hero);
+        Extra.Children.Add(timerAnchor=TimedMessageCard());
         string timing=options.Minutes==1?"Лимит активного аккаунта проверяется раз в минуту":$"Лимит активного аккаунта проверяется раз в минуту · остальные профили — раз в {options.Minutes} мин";
         var info=Caption(timing+"  ·  Кнопка «Остановить» завершает автопилот и оставляет Codex открытым.",13,Subtle);
         info.TextWrapping=TextWrapping.Wrap;info.Margin=new Thickness(2,12,0,0);Extra.Children.Add(info);

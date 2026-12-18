@@ -90,7 +90,11 @@ public sealed partial class MainWindow
         Test(QuotaTone.For(0).Color.R>QuotaTone.For(0).Color.G && QuotaTone.For(95).Color.G>QuotaTone.For(95).Color.R &&
             QuotaTone.For(10,true).Color!=QuotaTone.For(10).Color && QuotaTone.For(null).Color.R==QuotaTone.For(null).Color.G,"quota colors");
         CheckActions();
+        Test(Equals(SuggestionButton.Tag,activeId)&&AccountGrid.Children.OfType<Button>().Single(b=>b.Tag is string&&b.BorderThickness.Left==1).Tag as string==activeId,"active row and hero");
+        var oldGrouping=options.GroupRows;
+        options.GroupRows=false;RenderOverview();UpdateLayout();
         capture((FrameworkElement)Content,Path.Combine(output,"overview.png"));
+        options.GroupRows=oldGrouping;RenderOverview();UpdateLayout();
         var originalSize=(Width,Height);
         Width=MinWidth;Height=MinHeight;UpdateLayout();ResizeBoard();RenderOverview();UpdateLayout();
         CheckActions();
@@ -106,7 +110,7 @@ public sealed partial class MainWindow
         }
         options.Sort=savedSort;group=null;Refresh();
         Search.Text="no-match-for-overview-test";RenderOverview();UpdateLayout();
-        Test(ProfileList.Items.Count==0 && SuggestionLabel.Text=="Добавить аккаунт","empty view action");
+        Test(ProfileList.Items.Count==0 && Equals(SuggestionButton.Tag,activeId),"filter preserves active login");
         CheckActions();
         Search.Clear();RenderOverview();UpdateLayout();
         Width=originalSize.Width;Height=originalSize.Height;UpdateLayout();ResizeBoard();RenderOverview();UpdateLayout();

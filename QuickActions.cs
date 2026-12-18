@@ -63,6 +63,7 @@ public sealed partial class MainWindow
     private void CloseSurface()
     {
         if(Overlay.Visibility!=Visibility.Visible)return;
+        EndTourFocus();
         Overlay.Visibility=Visibility.Collapsed;Sheet.Child=null;Workspace.IsEnabled=true;
         var focus=priorFocus;priorFocus=null;
         if(!locked && IsVisible && focus is UIElement {IsVisible:true})Keyboard.Focus(focus);
@@ -71,7 +72,7 @@ public sealed partial class MainWindow
     {
         if(e.OriginalSource==Overlay){CloseSurface();e.Handled=true;}
     }
-    private void Surface(UIElement content,bool drawer)
+    private void Surface(UIElement content,bool drawer,bool tour=false)
     {
         ClosePopup();HideBanner();Light(null);
         priorFocus=Keyboard.FocusedElement;
@@ -80,7 +81,10 @@ public sealed partial class MainWindow
         Sheet.HorizontalAlignment=drawer?HorizontalAlignment.Right:HorizontalAlignment.Center;
         Sheet.VerticalAlignment=drawer?VerticalAlignment.Stretch:VerticalAlignment.Center;
         Sheet.MaxHeight=drawer?double.PositiveInfinity:Math.Max(290,ActualHeight-88);
-        Overlay.Visibility=Visibility.Visible;Workspace.IsEnabled=false;
+        Overlay.Visibility=Visibility.Visible;
+        // The modal overlay captures input. Keep highlighted controls at full opacity.
+        Workspace.IsEnabled=tour;
+        if(tour)Workspace.IsHitTestVisible=false;
         var slide=new TranslateTransform();Sheet.RenderTransform=slide;
         if(Motion){
             slide.BeginAnimation(drawer?TranslateTransform.XProperty:TranslateTransform.YProperty,Glide((drawer?326:18)*Strength,0,drawer?270:190));

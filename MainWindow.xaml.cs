@@ -84,12 +84,14 @@ public sealed partial class MainWindow : Window
                 activeMonitor.Tick += (_, _) => { if(!locked) SyncActiveAccount();SampleTime(); };
                 activeMonitor.Start();
                 StartDesktopFeatures();CheckIntegrity();
+                LoadTimedMessage();
                 StartMonitor();
                 StartStartupUpdateCheck();StartShell();
             }
         };
         Closed += (_, _) =>
         {
+            messageSending?.Cancel();
             StopShell();StopMedia();CleanInteraction();
             StopDesktopFeatures();FlushTime();
             quotaTimer.Stop();

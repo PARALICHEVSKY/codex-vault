@@ -54,15 +54,15 @@ public sealed partial class MainWindow
         if(page==5)RenderExtra();
     }
 
-    private Window NightChatDialog(IReadOnlyList<CodexThread> threads,Action<CodexThread?,bool> choose)
+    private Window NightChatDialog(IReadOnlyList<CodexThread> threads,Action<CodexThread?,bool> choose,bool timed=false,string? scheduledId=null)
     {
-        var win=new Window{Owner=this,Width=640,Height=640,MinWidth=460,MinHeight=420,Title="Автопилот · Чат для продолжения",
+        var win=new Window{Owner=this,Width=640,Height=640,MinWidth=460,MinHeight=420,Title=timed?"Автопилот · Чат для сообщения":"Автопилот · Чат для продолжения",
             WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground,
             FontFamily=FontFamily,FontSize=14,Resources=Resources,ShowInTaskbar=false};
         var dock=new DockPanel{Margin=new Thickness(22)};
         var head=new StackPanel{Margin=new Thickness(0,0,0,12)};
-        head.Children.Add(Caption("Чат для продолжения",22,null,true));
-        var hint=Caption("Выберите чат, в который Vault отправит продолжение после смены аккаунта. «Последний активный» — тот, что открыт в Codex сейчас.",13,Subtle);
+        head.Children.Add(Caption(timed?"Чат для сообщения":"Чат для продолжения",22,null,true));
+        var hint=Caption(timed?"Выберите конкретный чат. Таймер не зависит от открытого окна Codex.":"Выберите чат, в который Vault отправит продолжение после смены аккаунта. «Последний активный» — тот, что открыт в Codex сейчас.",13,Subtle);
         hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new Thickness(0,6,0,0);head.Children.Add(hint);
         DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
         var search=new TextBox{Height=36,VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(10,0,10,0)};
@@ -110,7 +110,7 @@ public sealed partial class MainWindow
             bool Matches(string title,string sub)=>query.Length==0 ||
                 title.Contains(query,StringComparison.OrdinalIgnoreCase) || sub.Contains(query,StringComparison.OrdinalIgnoreCase);
             const string autoSub="Тот, что открыт в Codex сейчас";
-            if(Matches("Последний активный чат",autoSub))
+            if(!timed && Matches("Последний активный чат",autoSub))
                 list.Children.Add(Row("Последний активный чат",autoSub,string.IsNullOrWhiteSpace(options.NightChatId),
                     ()=>Finish(null,true)));
             foreach(var item in threads)
@@ -119,12 +119,12 @@ public sealed partial class MainWindow
                 string sub=(folder.Length>0?folder+" · ":"")+(item.UpdatedAt==DateTimeOffset.MinValue?"":FormatChatTime(item.UpdatedAt));
                 if(!Matches(item.Title,sub))continue;
                 var thread=item;
-                list.Children.Add(Row(thread.Title,sub,string.Equals(options.NightChatId,thread.Id,StringComparison.OrdinalIgnoreCase),
+                list.Children.Add(Row(thread.Title,sub,string.Equals(timed?scheduledId:options.NightChatId,thread.Id,StringComparison.OrdinalIgnoreCase),
                     ()=>Finish(thread,false)));
             }
             if(threads.Count==0 && query.Length==0)
             {
-                var empty=Caption("Список чатов Codex пока пуст или недоступен. Можно оставить «Последний активный чат».",13,Subtle);
+                var empty=Caption(timed?"Откройте чат в Codex и повторите выбор.":"Список чатов Codex пока пуст или недоступен. Можно оставить «Последний активный чат».",13,Subtle);
                 empty.TextWrapping=TextWrapping.Wrap;empty.Margin=new Thickness(6,8,6,0);list.Children.Add(empty);
             }
         }

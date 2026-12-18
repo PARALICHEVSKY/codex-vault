@@ -382,7 +382,11 @@
             </Grid>
           </StackPanel>
           <StackPanel DockPanel.Dock="Bottom">
-            <StackPanel x:Name="FooterItems"><Button Style="{StaticResource Nav}"  Click="LookClick" ToolTip="{DynamicResource UiLabel8}" AutomationProperties.Name="{DynamicResource UiLabel8}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE790;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel8}" /></StackPanel></Button><Button Style="{StaticResource Nav}"  Click="Preferences" ToolTip="{DynamicResource UiLabel9}" AutomationProperties.Name="{DynamicResource UiLabel9}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel9}" /></StackPanel></Button></StackPanel>
+            <StackPanel x:Name="FooterItems">
+              <Button x:Name="LearnTab" Style="{StaticResource Nav}" Click="LearnClick" ToolTip="{DynamicResource UiLearn}" AutomationProperties.Name="{DynamicResource UiLearn}">
+                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE82D;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLearn}"/></StackPanel>
+              </Button>
+              <Button x:Name="LookTab" Style="{StaticResource Nav}"  Click="LookClick" ToolTip="{DynamicResource UiLabel8}" AutomationProperties.Name="{DynamicResource UiLabel8}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE790;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel8}" /></StackPanel></Button><Button x:Name="SettingsTab" Style="{StaticResource Nav}"  Click="Preferences" ToolTip="{DynamicResource UiLabel9}" AutomationProperties.Name="{DynamicResource UiLabel9}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel9}" /></StackPanel></Button></StackPanel>
             <Border x:Name="StorageFooter" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,15,0,0" Padding="13,20">
               <StackPanel Orientation="Horizontal" ToolTip="{DynamicResource UiLabel10}"><TextBlock Style="{StaticResource Icon}" FontSize="15" Text="&#xE72E;" Foreground="#ACACAC"/><TextBlock x:Name="StorageTitle" Text="{DynamicResource UiLabel10}" Foreground="#A1A1A1" FontSize="12"/></StackPanel>
             </Border>
@@ -462,7 +466,7 @@
               <TextBlock DockPanel.Dock="Right" x:Name="SyncLabel" FontSize="13" VerticalAlignment="Center" Margin="4,2,6,0" ToolTip="{DynamicResource UiLabel34}"/>
               <TextBlock Text="{DynamicResource UiLabel1}" Style="{StaticResource Heading}" FontSize="18"/>
             </DockPanel>
-            <Grid DockPanel.Dock="Top" Margin="1,0,1,11">
+            <Grid x:Name="TourFilters" DockPanel.Dock="Top" Margin="1,0,1,11">
               <TextBox x:Name="Search" FontSize="15" Height="42" Padding="44,6,9,6" Background="#1D1D1D" BorderBrush="#3E3E3E" TextChanged="SearchChanged" AutomationProperties.Name="{DynamicResource UiLabel35}"/>
               <TextBlock Style="{StaticResource Icon}" Margin="16,0,0,0" Text="&#xE721;" Foreground="#C7C7C7" IsHitTestVisible="False"/>
               <TextBlock x:Name="SearchHint" Margin="45,0,0,0" Text="{DynamicResource UiLabel21}" Foreground="#BABABA" FontSize="15" VerticalAlignment="Center" IsHitTestVisible="False"/>
@@ -502,8 +506,8 @@
               <Button Click="AddByEmail" FontSize="16" Padding="4,6" Background="#272727" BorderBrush="#CCCCCC" Foreground="#CCCCCC" BorderThickness="1.5" Margin="0,0,0,7">
                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE710;"/><TextBlock Text="{DynamicResource UiLabel38}"/></StackPanel>
               </Button>
-              <Button Click="AddLogin" Style="{StaticResource Bare}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE77B;"/><TextBlock Text="{DynamicResource UiLabel39}"/></StackPanel></Button>
-              <Button Click="SaveActive" Style="{StaticResource Bare}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE734;"/><TextBlock Text="{DynamicResource UiLabel40}"/></StackPanel></Button>
+              <Button x:Name="LoginChoice" Click="AddLogin" Style="{StaticResource Bare}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE77B;"/><TextBlock Text="{DynamicResource UiLabel39}"/></StackPanel></Button>
+              <Button x:Name="CurrentChoice" Click="SaveActive" Style="{StaticResource Bare}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE734;"/><TextBlock Text="{DynamicResource UiLabel40}"/></StackPanel></Button>
               <Button Click="ImportSwitcher" Style="{StaticResource Bare}" ToolTip="{DynamicResource UiLabel41}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE8B5;"/><TextBlock Text="{DynamicResource UiLabel42}"/></StackPanel></Button>
               <Button Click="ImportFiles" Style="{StaticResource Bare}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE896;"/><TextBlock Text="{DynamicResource UiLabel43}"/></StackPanel></Button>
               </StackPanel>
@@ -750,7 +754,7 @@
                   </StackPanel>
                 </Button>
               </StackPanel>
-              <UniformGrid Grid.Column="1" Columns="2" MaxWidth="476" MaxHeight="201" Margin="0,10,0,10" HorizontalAlignment="Stretch">
+              <UniformGrid x:Name="TourDials" Grid.Column="1" Columns="2" MaxWidth="476" MaxHeight="201" Margin="0,10,0,10" HorizontalAlignment="Stretch">
                 <local:ChromeDial x:Name="DialShort"/>
                 <local:ChromeDial x:Name="DialLong"/>
               </UniformGrid>
@@ -838,6 +842,11 @@
         <Button x:Name="UndoAction" Click="UndoToast" Content="{DynamicResource UiLabel80}" Margin="14,0,0,0" FontSize="13" MinHeight="30" Padding="10,4"/></StackPanel>
     </Border>
     <Grid x:Name="Overlay" Visibility="Collapsed" Background="#97020406" MouseLeftButtonDown="ShadeDown" KeyboardNavigation.TabNavigation="Cycle">
+        <Canvas x:Name="TourLayer" IsHitTestVisible="False" Visibility="Collapsed">
+          <Path x:Name="TourShade" Fill="#B004080A"/>
+          <Path x:Name="TourGlow" Stroke="{DynamicResource Mint}" StrokeThickness="8" Opacity=".12"/>
+          <Path x:Name="TourOutline" Stroke="{DynamicResource Mint}" StrokeThickness="1.5"/>
+        </Canvas>
         <Border x:Name="Sheet" CornerRadius="17" BorderThickness="1" BorderBrush="{StaticResource Glint}" Padding="21" Margin="14" Background="#FA161A1D" />
     </Grid>
     <Canvas IsHitTestVisible="False"><Border x:Name="Halo" BorderThickness="1" CornerRadius="11" Opacity="0"/></Canvas>

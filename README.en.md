@@ -5,13 +5,21 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.13.0** · Windows x64 · C# / WPF · .NET 10 · Russian · English (beta)
+**2.14.0** · Windows x64 · C# / WPF · .NET 10 · Russian · English (beta)
 
-Check the overview before starting a long task. In the example above, Studio has 82% left for the five-hour window and 85% for the week. Reserve has 92% and 22%. Vault suggests Studio because it compares the smaller remaining percentage for each profile.
+## What’s new in 2.14.0
 
-## Installing or upgrading to 2.13.0
+- **Active profile.** Overview and both dials follow the current Codex login, even if a filter hides the row. The active row has an accent border. Smart sorting still compares quota balances.
+- **Learning.** Choose one of 12 topics at the bottom of the sidebar. Each step highlights the relevant controls. Go back, continue or finish to return to the topic list.
+- **Scheduled message.** In Autopilot, choose Schedule (Запланировать), select a specific chat and enter a prompt. Attach up to six PNG or JPEG files totaling 12 MB. Set a local date and time and confirm. No need to start Autopilot.
 
-- Run **Codex-Vault-Setup-2.13.0-win-x64.exe** on the same PC under the same Windows account. Setup adds a Start menu entry and offers a desktop shortcut. The .NET runtime is included.
+One editable, cancellable, one-time timer is supported. Vault stores encrypted text and copies of the images locally. Leave Vault running, including in the tray. Vault checks the active profile and target chat before sending. A different login or a delay of over five minutes cancels delivery. Autopilot can delay delivery within that window. The prompt consumes Codex quota and runs in read-only mode. There is no automatic resend after an error.
+
+[Learning preview](docs/learning.png) · [Timer preview](docs/timer.png)
+
+## Installing or upgrading to 2.14.0
+
+- Run **Codex-Vault-Setup-2.14.0-win-x64.exe** on the same PC under the same Windows account. Setup adds a Start menu entry and offers a desktop shortcut. The .NET runtime is included.
 - Coming from 2.10.0–2.12.1? Open Settings → About → Check for updates and confirm the update. Vault will launch setup. For manual installation, first exit Vault from the system tray.
 - Profiles, history, settings and sharing data stay in `%LOCALAPPDATA%\CodexAccounts`. Setup copies existing data files to `Backups\BeforeSetup-*` and stops if the backup fails. If startup was enabled, it follows the installed app.
 - Open **Codex Vault** from Start. Check your profiles before removing the old folder. Keep any files used by themes and wallpapers. Uninstalling through Windows Settings leaves local data intact.
@@ -101,8 +109,8 @@ Full changelog and Russian user guide: [CHANGELOG.md](CHANGELOG.md).
 | --- | --- |
 | 5 часов / Неделя | Quota **remaining** over five hours and one week. Green means plenty left, yellow is near half and red is low. |
 | Сброс | The next reset for that window in local time. |
-| Недоступен | A stale, incomplete or missing reading, excluded from recommendations. A dash means no reading is available. |
-| Выбор Vault | The suggested profile within the current group and search. Both windows must have recent readings. Ties favor the active profile, then pinned profiles. |
+| Недоступен | A stale, incomplete or missing reading. A dash means no reading is available. |
+| Активен | Current login in Codex. Highlighting is independent of the remaining quota. |
 
 If a check returns **403** or `403 HTML`, open **Диагностика** (Diagnostics) to see the source and time of the last reading. This is often a Cloudflare block for the current IP/VPN: check whether `chatgpt.com` opens in your browser. A failed request does not imply zero quota. If local events are enabled, readings can also update as you work in Codex.
 

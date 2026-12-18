@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace CodexAccounts;
 
-internal sealed class CodexClient(string scratch)
+internal sealed partial class CodexClient(string scratch)
 {
     // Optional proxy for OpenAI requests made by Codex CLI (browser login/token exchange).
     internal static string Proxy { get; set; } = "";
@@ -48,6 +48,8 @@ internal sealed class CodexClient(string scratch)
             RedirectStandardError = true,
             RedirectStandardOutput = true,
             RedirectStandardInput = stdin,
+            StandardInputEncoding = stdin?new System.Text.UTF8Encoding(false):null,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
             CreateNoWindow = true
         };
         info.ArgumentList.Add(command);
@@ -102,7 +104,7 @@ internal sealed class CodexClient(string scratch)
 
     private static async Task Initialize(Process process,CancellationToken token)
     {
-        await Send(process, """{"id":1,"method":"initialize","params":{"clientInfo":{"name":"codex_accounts","title":"Codex Vault","version":"2.13.0"},"capabilities":{"experimentalApi":true}}}""");
+        await Send(process, """{"id":1,"method":"initialize","params":{"clientInfo":{"name":"codex_accounts","title":"Codex Vault","version":"2.14.0"},"capabilities":{"experimentalApi":true}}}""");
         await Receive(process,1,token);
         await Send(process, """{"method":"initialized"}""");
     }

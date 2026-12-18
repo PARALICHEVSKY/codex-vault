@@ -100,7 +100,7 @@ public sealed partial class MainWindow
         NavWidth.Width=new GridLength(thin?72:width<1110?182:212);
         BrandName.FontSize=BrandSuffix.FontSize=width<1110?18:22;
         BrandPanel.Margin=new Thickness(thin?6:9,0,0,0);
-        StorageFooter.Visibility=EffectiveHeight<690?Visibility.Collapsed:Visibility.Visible;
+        StorageFooter.Visibility=EffectiveHeight<735?Visibility.Collapsed:Visibility.Visible;
         StorageTitle.Text=T(width<1110?"Хранилище":"Локальное хранилище");
         var narrow=width-NavWidth.Width.Value<870;
         var openPair=(StackPanel)OpenAction.Content;
@@ -144,7 +144,7 @@ public sealed partial class MainWindow
         Board.Margin=new Thickness(width<1100?20:36,0,width<1100?20:36,26);
         Spotlight.Height=EffectiveHeight<750?193:width<1150?211:242;
         FitSuggestion();
-        CurrentPage.Text=T(page switch {1=>"Календарь",2=>"Диагностика",3=>"Активность",4=>"Поделиться",5=>"Автопилот",_=>profile?"Аккаунты":"Обзор"});
+        CurrentPage.Text=T(page switch {1=>"Календарь",2=>"Диагностика",3=>"Активность",4=>"Поделиться",5=>"Автопилот",6=>"Обучение",_=>profile?"Аккаунты":"Обзор"});
     }
 
     private void RefreshAllClick(object sender,RoutedEventArgs e)=>CheckAllLimits();
@@ -204,7 +204,7 @@ public sealed partial class MainWindow
     }
 
     private Dictionary<(string,int),double?> previousBars=new();
-    private void BuildTable(List<Profile> profiles,Profile? best)
+    private void BuildTable(List<Profile> profiles)
     {
         var oldHeight=AccountGrid.ActualHeight;
         var prior=previousBars;
@@ -236,15 +236,15 @@ public sealed partial class MainWindow
         }
         foreach(var p in sorted)
         {
-            bool old=Old(p),recommended=best==p,active=p.Identity.Id==activeId;
+            bool old=Old(p),active=p.Identity.Id==activeId;
             var grid=Line();
             var identity=new DockPanel{Margin=new Thickness(0,0,10,0)};
             bool dense=options.Compact && store.Data.Profiles.Count>=12;
             identity.Children.Add(SmallAvatar(p,dense?26:34));
-            if(active || recommended)
+            if(active)
             {
-                string word=active?"Активен":"Выбор Vault";
-                var badge=new Border{Child=Caption(narrow?(active?"●":"✓"):T(word),11,Brushes.Gainsboro),VerticalAlignment=VerticalAlignment.Center,
+                string word=T("Активен");
+                var badge=new Border{Child=Caption(narrow?"●":word,11,Accent),VerticalAlignment=VerticalAlignment.Center,
                     CornerRadius=new CornerRadius(12),Padding=new Thickness(8,3,8,3),BorderThickness=new Thickness(1),
                     BorderBrush=VaultArt.Paint("454545"),Margin=new Thickness(6,0,0,0),ToolTip=word};
                 DockPanel.SetDock(badge,Dock.Right);identity.Children.Add(badge);
@@ -291,9 +291,9 @@ public sealed partial class MainWindow
             else Place(grid,Caption(checkingId==p.Identity.Id?T("Проверка…"):old?T("Недоступен"):stamp?.LocalDateTime.ToString("HH:mm")??"—",12.5,old?Subtle:Brushes.LightGray),4);
             var arrow=Glyph("\uE76C",13);arrow.HorizontalAlignment=HorizontalAlignment.Right;Place(grid,arrow,5);
             var button=new Button{Style=(Style)FindResource("Bare"),Content=grid,Padding=new Thickness(11,0,11,0),Height=dense?40:options.Compact?56:68,
-                BorderThickness=recommended?new Thickness(1):new Thickness(0,1,0,0),BorderBrush=VaultArt.Paint(recommended?"434343":"202020"),
+                BorderThickness=active?new Thickness(1):new Thickness(0,1,0,0),BorderBrush=active?Accent:VaultArt.Paint("202020"),
                 ToolTip=hint+"\nСтрелка — быстрый просмотр · ПКМ — действия",IsEnabled=operation==null};
-            if(recommended)button.Background=(Brush)FindResource("Glass");
+            if(active)button.Background=(Brush)FindResource("Glass");
             AutomationProperties.SetName(button,"Открыть профиль "+NameFor(p)+(archived?" · "+hint:""));
             button.Click+=(_,_)=>{if(locked||operation!=null)return;Refresh(p.Identity.Id);SetView(false);};
             button.PreviewMouseRightButtonUp+=(_,args)=>{args.Handled=true;AccountMenu(p,button);};

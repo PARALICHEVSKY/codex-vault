@@ -109,6 +109,7 @@ public sealed partial class MainWindow
     {
         var minute=DateTime.Now.Minute;
         quotaTimer.Tick += (_,_) => {
+            TickTimedMessage(DateTimeOffset.Now);
             if(!locked && night.Running)NightTick(DateTimeOffset.Now);
             if(!locked && minute!=DateTime.Now.Minute) {
                 minute=DateTime.Now.Minute;

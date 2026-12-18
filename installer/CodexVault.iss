@@ -99,6 +99,7 @@ begin
   if not SaveExisting(Data, Backup, 'accounts.vault') then Exit;
   if not SaveExisting(Data, Backup, 'settings.json') then Exit;
   if not SaveExisting(Data, Backup, 'sharing.bin') then Exit;
+  if not SaveExisting(Data, Backup, 'timed-message.bin') then Exit;
   Result := '';
 end;
 

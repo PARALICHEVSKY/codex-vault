@@ -57,6 +57,8 @@ public sealed partial class MainWindow
         HealthTab.Tag=page==2?"On":null;
         SharingTab.Tag=page==4?"On":null;
         NightTab.Tag=page==5?"On":null;
+        LearnTab.Tag=page==6?"On":null;
+        NavMarker.Visibility=page==6?Visibility.Hidden:Visibility.Visible;
         MoveMarker();
         if(page!=0) RenderExtra();
         else if(options.Overview)RenderOverview();
@@ -129,7 +131,7 @@ public sealed partial class MainWindow
             NextReset.Text=known.Count==0?"No recent readings":$"Last check at {known.Max(x=>x.Quotas!.Checked).LocalDateTime:HH:mm}   ·   Profiles — {list.Count}";
         }
         ShowSuggestion(list);
-        BuildTable(boardFilter==0?list:list.Where(p=>Category(p)==boardFilter).ToList(),Suggested(list));
+        BuildTable(boardFilter==0?list:list.Where(p=>Category(p)==boardFilter).ToList());
         OpenSelected.IsEnabled=Selected!=null;
         RenderGraph(Selected);
         RenderSchedule(known,now);

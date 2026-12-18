@@ -9,7 +9,7 @@
     <AssemblyName>CodexAccounts</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>Codex Vault</Product>
-    <Version>2.13.0</Version>
+    <Version>2.14.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="UsageClient.cs" />
