@@ -1,4 +1,98 @@
-# Codex Vault 2.14.0 · Windows x64
+# Codex Vault 2.15.1 · Windows x64
+
+## Что нового в 2.15.1
+
+**Автопилот по умолчанию работает в фоне.** Выберите конкретный локальный чат, в котором Codex уже ответил, проверьте текст продолжения, права и время, затем нажмите «Начать». Оставьте Vault запущенным. Терминал открывать не нужно.
+
+- Vault запускает встроенный компонент Codex в скрытом процессе. Он отправляет продолжение в выбранный чат без активации окна, нажатий клавиш и изменения буфера обмена. При необходимости заново откройте чат, чтобы увидеть новые ответы.
+- Через три секунды после подтверждения ответа в истории начинается следующая отправка. Каждый запрос расходует лимит. При включённом полном доступе Codex может без подтверждения выполнять команды и изменять файлы вне проекта.
+- В фоне используется только текущий профиль. Когда лимит исчерпан, вход изменился, в чат вмешались или ответ не удалось подтвердить, цикл останавливается. При ошибке Vault не переключается на управление окном.
+- Для автоматической смены аккаунтов выберите **«Через окно»**. Этот режим может перезапускать Codex, менять фокус и использовать клавиатуру и буфер обмена. Выбор запоминается.
+- Планировщик по-прежнему отправляет задачи в фоне. Пока работает автопилот, отправки планировщика откладываются и могут быть пропущены при задержке более пяти минут.
+
+[Автопилот в фоне](docs/background.png)
+
+## What’s new in 2.15.1
+
+**Background is the default for Autopilot.** Select a specific local chat with a completed Codex reply. Check the continuation text, permissions and duration, then start. Keep Vault running. No terminal window is required.
+
+- Vault runs the bundled Codex component in a hidden process. It posts to the selected chat without focusing a window, typing or replacing your clipboard. Reopen the chat if necessary to see new replies.
+- The next send begins three seconds after the reply is confirmed in history. Each request uses quota. With full access, Codex can execute commands and modify files outside the project without confirmation.
+- Background uses only the current profile. A quota limit, login change, conflicting turn or unconfirmed reply stops the loop. Errors never cause a fallback to window automation.
+- For automatic account switching select **Desktop window**. This mode can restart Codex, change focus and use the keyboard and clipboard. Vault remembers the selection.
+- Planner continues to work in the background. Active Autopilot delays scheduled messages, which may be skipped after five minutes.
+
+[Background Autopilot](docs/background.png)
+
+# Codex Vault 2.15.0 · Windows x64
+
+## Что нового в 2.15.0
+
+В боковом меню откройте **«Планировщик»**. Таймеры из «Автопилота» появятся здесь с прежними правами. Для одного запроса нажмите «+ Сообщение». Для цепочки выберите «Сценарий».
+
+1. Укажите чат и местное время старта. Добавьте до 16 шагов. К каждому можно приложить до шести PNG или JPEG. Суммарно на сценарий доступно 12 МБ изображений.
+2. Перетаскивайте шаги за точечную ручку или используйте стрелки. Задержка от 0 до 1440 минут отсчитывается от завершения предыдущего ответа.
+3. Проверьте права на весь сценарий. **Полный доступ включён для новых задач.** Без подтверждения Codex сможет запускать команды, обращаться к сети, менять и удалять файлы за пределами проекта. Для анализа без правок выключите переключатель.
+4. Нажмите «Запланировать» и оставьте Vault запущенным с тем же профилем. Можно свернуть его в трей. Каждый запрос расходует лимит Codex.
+
+**Очередь.** Одновременно могут работать четыре разных чата. В одном чате сообщения ждут окончания предыдущего ответа. Подтверждение завершения означает, что Codex закончил ответ. Само по себе оно не гарантирует, что задача решена. Если Codex вернул ошибку, сценарий остановится, если вы заранее не выбрали продолжение после ошибки. При неопределённом результате Vault не повторяет запрос. Проверьте чат и при необходимости назначьте новое время оставшимся шагам через «Изменить».
+
+**Шкала времени.** Стрелки переключают шестичасовые интервалы. Перетащите метку для переноса или дважды нажмите для редактирования. Синим показан старт ближайшего шага сценария. Следующие появятся по мере завершения ответов. Кнопка «Скрыть» скрывает тексты и названия чатов и отключает перенос.
+
+**Vault Island.** При наведении виджет показывает текущую задачу или следующую отправку. «Пауза» останавливает новые отправки. Уже начатый ответ и отсчёт времени продолжаются. При опоздании свыше пяти минут разовые сообщения пропускаются, сценарии приостанавливаются. Ожидание занятого чата внутри очереди учитывается отдельно. Работающий автопилот задерживает отправку.
+
+[Планировщик](docs/message-queue.png) · [Сценарий](docs/scenario.png) · [Vault Island](docs/island-planner.png) · [Обучение](docs/learning.png)
+
+## What’s new in 2.15.0
+
+Open **Planner** in the sidebar. Existing timers keep their permissions. Use **+ Message** for a single request or **Sequence** for a series of steps in one chat.
+
+1. Choose a chat and a local start time. Add up to 16 steps. Each step supports up to six PNG or JPEG files, with 12 MB of images per sequence.
+2. Drag the dotted handle or use the arrows to reorder steps. Delays of 0 to 1440 minutes start when the previous reply finishes.
+3. Check permissions for the entire sequence. **Full access is on for new tasks.** Codex can run commands, access the network and change or delete files even outside the project without confirmation. Turn it off for read-only analysis.
+4. Confirm and keep Vault running under the same profile. You can minimize it to the tray. Requests use Codex quota.
+
+**Queue.** Up to four chats can run in parallel. Messages in a single chat wait for the previous reply. Completion confirms the reply ended, without evaluating the result. A reported failure halts the sequence unless you explicitly select the option to continue. Unconfirmed requests are never automatically retried. Review the chat and edit the remaining steps to schedule a new start.
+
+**Timeline.** Navigate in six-hour intervals. Drag a marker to change the start or double-click to edit. Blue markers represent the next scheduled step of a sequence. Subsequent steps appear as replies finish. Privacy mode hides chat titles and messages and disables dragging.
+
+**Vault Island.** Hover for the current task or next send. Pause holds new requests while active replies and timer clocks continue. Single messages more than five minutes late are skipped and sequences are held. Waiting for an active turn in the same queue is handled separately. Autopilot can delay scheduled sends.
+
+[Planner](docs/message-queue.png) · [Sequence](docs/scenario.png) · [Vault Island](docs/island-planner.png) · [Learning](docs/learning.png)
+
+# Codex Vault 2.14.2 · Windows x64
+
+**Полный доступ** включён для новых сообщений по таймеру. Codex сможет без подтверждения изменять и удалять файлы даже за пределами проекта, выполнять команды и обращаться к сети с правами вашего пользователя. Для анализа без правок выключите переключатель в редакторе.
+
+Таймеры предыдущих версий сохраняют режим «Только чтение». Чтобы изменить права, нажмите «Изменить», включите «Полный доступ» и сохраните сообщение. Права видны в очереди. Если Codex не подтвердит выбранный режим, Vault пропустит отправку.
+
+**Full access** is enabled for new scheduled messages. Codex can change and delete files even outside the project, run commands and access the network as the current user without confirmation. Turn the switch off for read-only analysis.
+
+Existing timers remain read-only. To grant access, select Edit, enable Full access and save the message. The queue shows each message’s permissions. Vault skips delivery if Codex does not confirm the requested permissions.
+
+# Codex Vault 2.14.1 · Windows x64
+
+## Что нового в 2.14.1
+
+**Очередь сообщений.** Откройте «Автопилот» → «+ Запланировать». Выберите чат, введите текст и укажите местное время. К каждому сообщению можно приложить до шести PNG или JPEG общим размером до 12 МБ. Повторите для других чатов или добавьте ещё одно сообщение в тот же чат. Запускать автопилот не нужно.
+
+- У каждого сообщения свои кнопки «Изменить» и «Отменить». Записи идут по времени отправки. Текст и копии картинок хранятся на компьютере в зашифрованном виде. Старый таймер сохраняется.
+- Оставьте Vault запущенным с тем же профилем. Можно свернуть его в трей. Одновременно могут работать до четырёх разных чатов. В одном чате сообщения идут по очереди. Активный автопилот задерживает отправку.
+- Если профиль изменился или прошло больше пяти минут после назначенного времени, Vault пропустит сообщение. При ошибке автоматического повтора нет. В истории видны последние 20 результатов до выхода из Vault.
+- **Только чтение** означает, что Codex может изучить файлы и дать ответ в чате, включая пример кода. Менять файлы проекта по таймеру он не может. Запрос расходует лимит Codex.
+
+[Очередь сообщений](docs/message-queue.png) · [Редактор сообщения](docs/timer.png) · [Обучение](docs/learning.png)
+
+## What’s new in 2.14.1
+
+**Message queue.** Open Autopilot → + Schedule. Select a chat, write a prompt and choose a local date and time. Each message can include up to six PNG or JPEG files totaling 12 MB. Repeat for other chats or schedule another message in the same chat. No need to start Autopilot.
+
+- Edit or cancel individual messages in the time-ordered queue. Vault encrypts the text and image copies locally and keeps any timer from the previous release.
+- Keep Vault running under the same profile, including in the tray. Up to four different chats can run in parallel. Messages for one chat run in sequence. Active Autopilot delays delivery.
+- A different login or a delay of over five minutes skips delivery. Vault does not retry failed sends automatically. History shows the last 20 results until Vault exits.
+- **Read-only** lets Codex inspect files and answer in chat, including code samples. Scheduled requests cannot edit project files. Each request uses Codex quota.
+
+[Message queue](docs/message-queue.png) · [Message editor](docs/timer.png) · [Learning](docs/learning.png)
 
 ## Что нового в 2.14.0
 

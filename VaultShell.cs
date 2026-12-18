@@ -129,7 +129,7 @@ public sealed partial class MainWindow
         options.LastWelcome=version;SaveOptions();
         if(first&&!force){Tour(0);return;}
         GuidePanel("Codex Vault   /   "+version,"Что нового",
-            "Обзор показывает активный профиль. В Автопилоте можно запланировать сообщение с картинками. В разделе «Обучение» выбери тему для пошаговой подсказки.",
+            "Автопилот по умолчанию работает в фоне с текущего профиля. Выбери чат перед запуском. Для смены аккаунтов доступен режим «Через окно».",
             "Посмотреть",()=>OpenExtra(6));
     }
     private void GuidePanel(string tag,string heading,string body,string next,Action? step,int? tour=null){

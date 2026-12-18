@@ -101,6 +101,17 @@ public sealed partial class MainWindow
         island.Left=options.IslandDock switch{2=>desk.Right-island.Width-14,3=>desk.Left+14,_=>desk.Left+(desk.Width-island.Width)/2};
         island.Top=options.IslandDock switch{1=>desk.Bottom-island.Height-12,2 or 3=>desk.Top+(desk.Height-island.Height)/2,_=>desk.Top+12};
     }
+    private bool IslandPlan=>sending.Count>0||timers?.Count>0||options.PlannerPaused||DateTimeOffset.Now-plannerSuccess<TimeSpan.FromSeconds(6);
+    private string IslandClock(TimerEntry? item){
+        if(options.PlannerPaused)return Local("Пауза","Paused");
+        if(sending.Count>0)return Local($"В работе · {sending.Count}",$"Active · {sending.Count}");
+        if(item==null)return timers?.Count>0?Local("Проверить","Review"):Local("Готово","Done");
+        var minutes=(int)Math.Ceiling((item.Due-DateTimeOffset.Now).TotalMinutes);
+        if(minutes<1)return Local("Ожидание","Waiting");
+        if(minutes<60)return Local($"через {minutes} м",$"in {minutes}m");
+        if(minutes>=1440)return item.Due.LocalDateTime.ToString("dd.MM");
+        return Local($"{minutes/60} ч {minutes%60} м",$"{minutes/60}h {minutes%60}m");
+    }
     private void UpdateIsland(){
         if(shuttingDown||locked||movingIsland||!options.Island||!options.ShowWidget)return;
         if(island==null){
@@ -120,12 +131,12 @@ public sealed partial class MainWindow
             };
         }
         var p=store.Data.Profiles.Find(p=>p.Identity.Id==activeId);
-        var key=$"{expanded}|{p?.Identity.Id}|{p?.Quotas}|{p?.Label}|{DateTime.Now:HHmm}|{options.WidgetName}|{options.WidgetReset}|{options.Private}|{Accent}|{islandEvent}|{options.English}";
+        var key=$"{expanded}|{p?.Identity.Id}|{p?.Quotas}|{p?.Label}|{DateTime.Now:HHmm}|{options.WidgetName}|{options.WidgetReset}|{options.Private}|{Accent}|{islandEvent}|{options.English}|{options.PlannerPaused}|{IslandPlan}|{NextTimer()?.Key}|{NextTimer()?.Due.Ticks}|{NextTimer()?.Preview}|{NextTimer()?.Title}|{sending.Count}|{timers?.Count}|{plannerSuccess.Ticks}";
         island.Opacity=expanded?1:Math.Clamp(options.WidgetOpacity,55,100)/100d;
         if(key!=islandKey){
             islandKey=key;
             island.Content=IslandContent(p,expanded);
-            double width=expanded?348:252,height=expanded?206:48;
+            double width=IslandPlan?(expanded?380:346):(expanded?348:252),height=expanded?(IslandPlan?260:206):48;
             void Size(DependencyProperty prop,double value){
                 double from=(double)island.GetValue(prop);
                 island.BeginAnimation(prop,null);island.SetValue(prop,value);
@@ -153,18 +164,52 @@ public sealed partial class MainWindow
             Grid.SetColumn(pair,i+1);header.Children.Add(pair);
             levels.Children.Add(new ProgressBar{Value=value??0,Style=(Style)FindResource("MiniBar"),Margin=new Thickness(0,4,0,4),Height=5,Foreground=QuotaTone.For(value)});
         }
+        var next=NextTimer();
+        if(IslandPlan){
+            header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(96)});
+            var clock=Caption(IslandClock(next),13,options.PlannerPaused?Brushes.Wheat:Accent,true);
+            clock.HorizontalAlignment=HorizontalAlignment.Center;Grid.SetColumn(clock,3);header.Children.Add(clock);
+        }
         box.Children.Add(header);
         if(open){
             var name=Caption(islandEvent??(options.WidgetName&&p!=null?NameFor(p):"Codex Vault"),16,null,true);
             name.Margin=new Thickness(0,7,0,6);BlurIdentity(name,islandEvent==null&&options.WidgetName&&p!=null);box.Children.Add(name);box.Children.Add(levels);
             var text=p==null?"Нет активного профиля":Old(p)?"Нет свежих данных":options.WidgetReset&&NextWindow(p,DateTimeOffset.Now) is {} at?"Сброс "+at.ToLocalTime().ToString("dd.MM · HH:mm"):"Лимиты профиля";
             var reset=Caption(T(text),13,Subtle);reset.Margin=new Thickness(0,7,0,11);box.Children.Add(reset);
+            if(IslandPlan){
+                var current=sending.Values.Select(x=>x.Entry).FirstOrDefault()??next;
+                if(DateTimeOffset.Now-plannerSuccess<TimeSpan.FromSeconds(6))current=null;
+                var detail=new StackPanel();
+                string status=DateTimeOffset.Now-plannerSuccess<TimeSpan.FromSeconds(6)?Local("✓  Сценарий завершён","✓  Sequence complete"):
+                    options.PlannerPaused?Local("Очередь на паузе","Queue paused"):
+                    sending.Count>0?Local("В работе","Running"):next==null?Local("Проверь очередь","Review the queue"):
+                    Local("Далее  ·  ","Next  ·  ")+next.Due.LocalDateTime.ToString("dd.MM  HH:mm");
+                if(current is {Total:>1})status+=Local($"     /     Шаг {current.Step} из {current.Total}",$"     /     Step {current.Step} of {current.Total}");
+                detail.Children.Add(Caption(status,13,Accent,true));
+                var textLine=Caption(options.Private?Local("Задача скрыта","Hidden task"):current==null?T("Планировщик"):
+                    current.Title+"   ·   "+current.Preview,14);
+                textLine.Margin=new Thickness(0,4,0,0);detail.Children.Add(textLine);
+                var tile=new Border{Child=detail,Background=VaultArt.Paint("14A3E5DD"),CornerRadius=new CornerRadius(13),
+                    Padding=new Thickness(12,9,12,10),Margin=new Thickness(0,0,0,11)};
+                if(Motion&&DateTimeOffset.Now-plannerSuccess<TimeSpan.FromSeconds(6))
+                    tile.BeginAnimation(OpacityProperty,Glide(.25,1,440));
+                box.Children.Add(tile);
+            }
             var actions=new StackPanel{Orientation=Orientation.Horizontal};
+            if(IslandPlan){
+                var show=PageAction(T("Планировщик"),()=>{if(!locked&&IsEnabled){ShowManager();OpenExtra(7);}},true,true);
+                var pause=PageAction(PlannerToggleLabel(),TogglePlanner,false,true);
+                var hide=PageAction("Скрыть",()=>WidgetClick(this,new()),false,true);
+                var refresh=PageAction("↻",()=>{if(!locked&&operation==null&&IsEnabled)CheckAllLimits();},false,true);
+                refresh.ToolTip=T("Обновить");
+                foreach(var b in new[]{show,pause,refresh,hide}){b.Padding=new Thickness(9,0,9,0);actions.Children.Add(b);}
+            }else{
             actions.Children.Add(PageAction("Открыть",ShowManager,true,true));
             actions.Children.Add(PageAction("Обновить",()=>{if(!locked&&operation==null&&IsEnabled)CheckAllLimits();},false,true));
-            actions.Children.Add(PageAction("Скрыть",()=>WidgetClick(this,new()),false,true));box.Children.Add(actions);
+            actions.Children.Add(PageAction("Скрыть",()=>WidgetClick(this,new()),false,true));}
+            box.Children.Add(actions);
         }
         return new Border{Child=box,Padding=new Thickness(open?16:12,8,open?16:12,8),CornerRadius=new CornerRadius(24),
-            Background=VaultArt.Blend(.45,"202931","0E1418","101518"),BorderBrush=VaultArt.Paint("596E9698"),BorderThickness=new Thickness(1),ClipToBounds=true};
+            Background=VaultArt.Blend(.5,"FA213438","F20D171D","F2171D26"),BorderBrush=VaultArt.Paint("596E9698"),BorderThickness=new Thickness(1),ClipToBounds=true};
     }
 }

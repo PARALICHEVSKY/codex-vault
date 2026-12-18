@@ -217,7 +217,7 @@ public sealed partial class MainWindow
             RenderOverview();UpdateLayout();
             if(w is 930 or 2560)
             {
-                foreach(var (index,slug) in new[]{(1,"calendar"),(2,"diagnostics"),(3,"activity"),(4,"sharing"),(5,"night")})
+                foreach(var (index,slug) in new[]{(1,"calendar"),(2,"diagnostics"),(3,"activity"),(4,"sharing"),(5,"night"),(7,"planner")})
                 {
                     OpenExtra(index);UpdateLayout();
                     if(Extra.ActualWidth>ExtraView.ViewportWidth+1 || Extra.Children.Count==0)

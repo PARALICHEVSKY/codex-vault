@@ -91,7 +91,8 @@ public sealed partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
-            messageSending?.Cancel();
+            backgroundRequest?.Cancel();
+            foreach(var entry in sending.Values.ToArray())entry.Cancel.Cancel();
             StopShell();StopMedia();CleanInteraction();
             StopDesktopFeatures();FlushTime();
             quotaTimer.Stop();

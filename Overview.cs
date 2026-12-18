@@ -57,6 +57,7 @@ public sealed partial class MainWindow
         HealthTab.Tag=page==2?"On":null;
         SharingTab.Tag=page==4?"On":null;
         NightTab.Tag=page==5?"On":null;
+        PlannerTab.Tag=page==7?"On":null;
         LearnTab.Tag=page==6?"On":null;
         NavMarker.Visibility=page==6?Visibility.Hidden:Visibility.Visible;
         MoveMarker();

@@ -48,6 +48,7 @@ public sealed partial class MainWindow
         else if(page==4)RenderSharing();
         else if(page==5)RenderNight();
         else if(page==6)RenderLearning();
+        else if(page==7)RenderPlanner();
     }
     private void RenderDates(List<Profile> rows)
     {

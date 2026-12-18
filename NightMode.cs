@@ -82,6 +82,7 @@ public sealed partial class MainWindow
     private bool NightReading(string id,QuotaSnapshot next)
     {
         if(!night.Running || !night.Selected.Contains(id))return false;
+        if(options.BackgroundPilot)return true;
         if(!locked && id==store.ActiveIdentity()?.Id &&
            NightWatch.Exhausted(next,DateTimeOffset.Now,TimeSpan.FromMinutes(3),out var reason))
         {
@@ -94,6 +95,7 @@ public sealed partial class MainWindow
     private void StopNight(DateTimeOffset now,string reason,bool notify=true)
     {
         if(!night.Stop(now,reason))return;
+        EndBackgroundPilot();
         if(pilotSwitching)operation?.Cancel();
         ResetPilotState();
         NightIcon.ClearValue(TextBlock.ForegroundProperty);
@@ -114,7 +116,7 @@ public sealed partial class MainWindow
             night.Reviewed(now);
             if(page==5 && IsVisible && !mini && !preview)RenderExtra();
         }
-        PilotTick(now);
+        if(options.BackgroundPilot)BackgroundTick(now);else PilotTick(now);
     }
 
     private bool PilotAnyAvailable(DateTimeOffset now)
@@ -932,8 +934,9 @@ public sealed partial class MainWindow
 
     private void StartNight()
     {
-        if(messageSending!=null){Say("Дождись завершения отправки по таймеру.");return;}
+        if(sending.Count>0){Say("Дождись завершения отправки по таймеру.");return;}
         if(locked || night.Running || operation!=null)return;
+        if(options.BackgroundPilot){StartBackgroundPilot();return;}
         night.Retain(NightProfiles().Select(p=>p.Identity.Id));
         if(night.Selected.Count==0){RenderExtra();return;}
         var now=DateTimeOffset.Now;
@@ -950,6 +953,12 @@ public sealed partial class MainWindow
 
     private void NightSelection()
     {
+        if(options.BackgroundPilot){
+            if(nightCount!=null)nightCount.Text="";
+            if(nightStart!=null)nightStart.IsEnabled=operation==null&&activeId!=null&&NightProfiles().Any(p=>p.Identity.Id==activeId)&&
+                Guid.TryParse(options.NightChatId,out _)&&!options.Private&&backgroundRequest==null;
+            return;
+        }
         if(nightCount!=null)nightCount.Text=$"Выбрано  {night.Selected.Count} из {NightProfiles().Count()}";
         if(nightStart!=null)nightStart.IsEnabled=night.Selected.Count>0 && operation==null;
     }
@@ -957,6 +966,7 @@ public sealed partial class MainWindow
     private void RenderNight()
     {
         var profiles=NightProfiles().ToList();
+        bool background=options.BackgroundPilot;
         bool running=night.Running;
         if(!running)night.Retain(profiles.Select(p=>p.Identity.Id));
         if(!nightVisited && profiles.Count>0)
@@ -972,7 +982,7 @@ public sealed partial class MainWindow
         var now=DateTimeOffset.Now;
         var until=running?night.Until:night.Minutes==0?(DateTimeOffset?)null:now.AddMinutes(night.Minutes);
         var ends=until is {} at?"До "+at.LocalDateTime.ToString(at.LocalDateTime.Date==DateTime.Today?"HH:mm":"dd.MM в HH:mm"):"До ручной остановки";
-        intro.Children.Add(Caption(running?"●   АВТОПИЛОТ РАБОТАЕТ":"БЕЗ ОСТАНОВОК НА ЛИМИТАХ",12,Green,true));
+        intro.Children.Add(Caption(running?"●   АВТОПИЛОТ РАБОТАЕТ":background?Local("ФОНОВЫЙ РЕЖИМ","BACKGROUND MODE"):"УПРАВЛЕНИЕ ОКНОМ",12,Green,true));
         var title=Caption("Автопилот",narrow?29:34,Brushes.White,true);
         title.Margin=new Thickness(0,4,0,6);intro.Children.Add(title);
         void Explain(string value,Brush color,int gap)
@@ -982,7 +992,38 @@ public sealed partial class MainWindow
             line.HorizontalAlignment=HorizontalAlignment.Left;line.Margin=new Thickness(0,gap,0,0);
             intro.Children.Add(line);
         }
-        if(running)
+        if(!running){
+            var modes=new WrapPanel{Margin=new Thickness(0,5,0,14)};
+            foreach(bool bg in new[]{true,false}){
+                var button=PageAction(bg?Local("В фоне","Background"):Local("Через окно","Desktop window"),()=>{
+                    if(night.Running||locked)return;
+                    options.BackgroundPilot=bg;SaveOptions();RenderExtra();
+                },false,true);
+                button.Margin=new Thickness(0,0,6,0);
+                if(background==bg){button.BorderBrush=Green;button.Foreground=Green;button.Background=VaultArt.Paint("183430");}
+                modes.Children.Add(button);
+            }
+            intro.Children.Add(modes);
+        }
+        if(background){
+            Explain(Local("Vault отправляет продолжение в выбранный чат Codex с текущего профиля. Окно остаётся на месте, мышь, клавиатура и буфер обмена свободны.",
+                "Vault uses your current profile to continue a selected Codex chat without moving windows or using the clipboard, mouse or keyboard."),Brushes.White,0);
+            Explain(Local("После каждого ответа Vault снова отправляет твой текст. Это расходует лимит. При исчерпании лимита вход не меняется. Для автоматической смены аккаунтов выбери «Через окно».",
+                "Vault repeats your text after each reply. This uses quota. Your login stays unchanged. For account switching choose Desktop window."),VaultArt.Paint("C1D4D9"),7);
+            if(!running){
+                var rights=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,14,0,0)};
+                var toggle=new CheckBox{Style=(Style)FindResource("Switch"),IsChecked=options.BackgroundFullAccess};
+                AutomationProperties.SetName(toggle,Local("Полный доступ","Full access"));
+                var label=Caption(Local("Полный доступ","Full access"),14,Brushes.White,true);label.Margin=new Thickness(10,0,0,0);
+                rights.Children.Add(toggle);rights.Children.Add(label);intro.Children.Add(rights);
+                toggle.Click+=(_,_)=>{options.BackgroundFullAccess=toggle.IsChecked==true;SaveOptions();RenderExtra();};
+            }
+            Explain(options.BackgroundFullAccess?Local("Без подтверждения Codex может запускать команды, обращаться к сети и менять или удалять файлы вне проекта.",
+                "Codex can run commands, access the network and change or delete files outside the project without confirmation."):
+                Local("Только чтение. Codex может анализировать файлы без правок.","Read-only. Codex can inspect files without editing them."),options.BackgroundFullAccess?Brushes.Wheat:Brushes.LightGray,7);
+            if(running)Explain(backgroundStatus,Green,10);
+        }
+        else if(running)
         {
             Explain("Следит за чатом и лимитом активного аккаунта. Когда Codex завершит ход, Vault снова отправит продолжение в тот же чат. Когда лимит закончится, Vault сам переключит вход, откроет выбранный чат в Codex и отправит продолжение — задача не остановится.",Brushes.White,0);
             Explain("Ход работы виден в журнале ниже. Vault можно свернуть в трей; компьютер и Codex должны оставаться включёнными, Windows — разблокированной, а Vault — открытым.",VaultArt.Paint("C1D4D9"),7);
@@ -1025,7 +1066,7 @@ public sealed partial class MainWindow
             intro.Children.Add(controls);
             controls=new WrapPanel{Margin=new Thickness(0,8,0,0)};
             nightStart=PageAction("Начать  ↗",StartNight,true);
-            nightStart.ToolTip="Переключиться на следующий выбранный аккаунт, открыть чат и сразу отправить продолжение";
+            nightStart.ToolTip=background?Local("Отправить в выбранный чат без активации окна","Send without activating the window"):"Переключиться на следующий выбранный аккаунт, открыть чат и сразу отправить продолжение";
             controls.Children.Add(nightStart);
             nightStart.Margin=new Thickness(0);
             var end=Caption(ends,13,Brushes.LightGray);
@@ -1034,9 +1075,10 @@ public sealed partial class MainWindow
         intro.Children.Add(controls);
         hero.Children.Add(intro);
         Extra.Children.Add(hero);
-        Extra.Children.Add(timerAnchor=TimedMessageCard());
+
         string timing=options.Minutes==1?"Лимит активного аккаунта проверяется раз в минуту":$"Лимит активного аккаунта проверяется раз в минуту · остальные профили — раз в {options.Minutes} мин";
-        var info=Caption(timing+"  ·  Кнопка «Остановить» завершает автопилот и оставляет Codex открытым.",13,Subtle);
+        var info=Caption(background?Local(options.Private?"Для запуска отключи приватность.":"Выбери чат ниже и оставь Vault запущенным. Если ответ не виден в открытом чате, заново открой его из списка.",
+            "Select a chat below and keep Vault running. If a reply is missing, reopen the chat from the list."):timing+"  ·  Кнопка «Остановить» завершает автопилот и оставляет Codex открытым.",13,Subtle);
         info.TextWrapping=TextWrapping.Wrap;info.Margin=new Thickness(2,12,0,0);Extra.Children.Add(info);
         if(options.Quiet || !options.Alerts)
         {
@@ -1053,7 +1095,7 @@ public sealed partial class MainWindow
         body.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(split?330:0)});
         var section=new StackPanel();
         var header=new DockPanel{Margin=new Thickness(1,21,0,12)};
-        if(!running && profiles.Count>0)
+        if(!background && !running && profiles.Count>0)
         {
             void SelectAll(bool all)
             {
@@ -1064,12 +1106,12 @@ public sealed partial class MainWindow
             foreach(var button in new[]{PageAction("Снять выбор",()=>SelectAll(false),false,true),PageAction("Выбрать все",()=>SelectAll(true),false,true)})
             {DockPanel.SetDock(button,Dock.Right);header.Children.Add(button);}
         }
-        header.Children.Add(Caption("Профили",21,null,true));
+        header.Children.Add(Caption(background?Local("Текущий профиль","Current profile"):"Профили",21,null,true));
         nightCount=Caption("",13,Subtle);nightCount.Margin=new Thickness(14,0,0,0);
         header.Children.Add(nightCount);section.Children.Add(header);NightSelection();
         var list=new StackPanel();
-        var displayed=profiles.Where(p=>!running || night.Selected.Contains(p.Identity.Id)).ToList();
-        if(displayed.Count==0)Note(list,"Для автопилота добавьте свой профиль на вкладке «Аккаунты».");
+        var displayed=profiles.Where(p=>background?p.Identity.Id==activeId:!running || night.Selected.Contains(p.Identity.Id)).ToList();
+        if(displayed.Count==0)Note(list,background?"Войди в Codex и сохрани активный профиль в Vault.":"Для автопилота добавьте свой профиль на вкладке «Аккаунты».");
         else
         {
             var head=NightGrid();
@@ -1080,7 +1122,7 @@ public sealed partial class MainWindow
             }
             Label(0,"Аккаунт");Label(1,"5 часов");Label(2,"Неделя");Label(3,"Состояние");
             head.Margin=new Thickness(12,2,12,8);list.Children.Add(head);
-            foreach(var p in displayed)list.Children.Add(NightRow(p,running));
+            foreach(var p in displayed)list.Children.Add(NightRow(p,running||background));
         }
         var card=Tile(list,new Thickness(9,12,9,10));card.Margin=new Thickness(0);section.Children.Add(card);
         body.Children.Add(section);Extra.Children.Add(body);

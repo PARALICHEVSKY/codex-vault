@@ -20,7 +20,7 @@ public sealed partial class MainWindow
         bool hidden=options.Private;
         bool chosen=Guid.TryParse((options.NightChatId??"").Trim(),out _);
         var bar=new DockPanel();
-        if(!hidden)
+        if(!hidden&&!night.Running)
         {
             var pick=PageAction(chosen?"Изменить чат":"Выбрать чат",PickNightChat,false,true);
             pick.ToolTip="Выбрать чат Codex, в который Vault отправит продолжение";
@@ -28,11 +28,11 @@ public sealed partial class MainWindow
         }
         var body=new StackPanel{Margin=new Thickness(0,0,14,0)};
         var title=Caption("Чат для продолжения",16,null,true);
-        var suffix=hidden?"":chosen?$"  {NightChatDisplayTitle()}":"  последний активный (открытый в Codex)";
+        var suffix=hidden?"":chosen?$"  {NightChatDisplayTitle()}":options.BackgroundPilot?"  ·  выбери чат":"  последний активный (открытый в Codex)";
         if(suffix.Length>0)
             title.Inlines.Add(new System.Windows.Documents.Run(suffix){FontSize=13,FontWeight=FontWeights.Normal,Foreground=Subtle});
         body.Children.Add(title);
-        var summary=Caption(hidden?"Чат скрыт в режиме приватности":chosen
+        var summary=Caption(hidden?"Чат скрыт в режиме приватности":options.BackgroundPilot?(chosen?"«Начать» отправит продолжение в этот чат. Переключение между окнами не меняет адресата.":"Выбери конкретный чат для фоновой работы. Vault запомнит выбор."):chosen
             ?"«Начать» сразу отправит продолжение в этот чат; после каждого завершённого хода Codex и каждого переключения аккаунта Vault отправит продолжение снова."
             :"«Начать» откроет последний активный чат в Codex и сразу отправит в него продолжение; после каждого завершённого хода Codex и каждого переключения аккаунта Vault отправит продолжение снова. Можно выбрать конкретный чат.",13,Subtle);
         summary.Margin=new Thickness(0,3,0,0);body.Children.Add(summary);
@@ -45,7 +45,7 @@ public sealed partial class MainWindow
         if(locked || night.Running || operation!=null)return;
         var threads=pilotThreadsHook!=null?pilotThreadsHook():CodexState.ReadThreads(CodexClient.Home);
         CodexThread? picked=null;bool auto=false;
-        var dialog=NightChatDialog(threads,(thread,isAuto)=>{picked=thread;auto=isAuto;});
+        var dialog=NightChatDialog(threads,(thread,isAuto)=>{picked=thread;auto=isAuto;},options.BackgroundPilot,options.NightChatId);
         if(Present(dialog)!=true || locked)return;
         if(auto){options.NightChatId="";options.NightChatTitle="";}
         else if(picked!=null){options.NightChatId=picked.Id;options.NightChatTitle=picked.Title;}
@@ -62,7 +62,7 @@ public sealed partial class MainWindow
         var dock=new DockPanel{Margin=new Thickness(22)};
         var head=new StackPanel{Margin=new Thickness(0,0,0,12)};
         head.Children.Add(Caption(timed?"Чат для сообщения":"Чат для продолжения",22,null,true));
-        var hint=Caption(timed?"Выберите конкретный чат. Таймер не зависит от открытого окна Codex.":"Выберите чат, в который Vault отправит продолжение после смены аккаунта. «Последний активный» — тот, что открыт в Codex сейчас.",13,Subtle);
+        var hint=Caption(timed?"Выберите конкретный чат. Отправка не зависит от открытого окна Codex.":"Выберите чат, в который Vault отправит продолжение после смены аккаунта. «Последний активный» — тот, что открыт в Codex сейчас.",13,Subtle);
         hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new Thickness(0,6,0,0);head.Children.Add(hint);
         DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
         var search=new TextBox{Height=36,VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(10,0,10,0)};

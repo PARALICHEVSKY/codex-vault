@@ -5,21 +5,40 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.14.0** · Windows x64 · C# / WPF · .NET 10 · Russian · English (beta)
+**2.15.1** · Windows x64 · C# / WPF · .NET 10 · Russian · English (beta)
 
-## What’s new in 2.14.0
+## What’s new in 2.15.1
 
-- **Active profile.** Overview and both dials follow the current Codex login, even if a filter hides the row. The active row has an accent border. Smart sorting still compares quota balances.
-- **Learning.** Choose one of 12 topics at the bottom of the sidebar. Each step highlights the relevant controls. Go back, continue or finish to return to the topic list.
-- **Scheduled message.** In Autopilot, choose Schedule (Запланировать), select a specific chat and enter a prompt. Attach up to six PNG or JPEG files totaling 12 MB. Set a local date and time and confirm. No need to start Autopilot.
+**Background is the default for Autopilot.** Select a specific local chat with a completed Codex reply. Check the continuation text, permissions and duration, then start. Keep Vault running. No terminal window is required.
 
-One editable, cancellable, one-time timer is supported. Vault stores encrypted text and copies of the images locally. Leave Vault running, including in the tray. Vault checks the active profile and target chat before sending. A different login or a delay of over five minutes cancels delivery. Autopilot can delay delivery within that window. The prompt consumes Codex quota and runs in read-only mode. There is no automatic resend after an error.
+- Vault runs the bundled Codex component in a hidden process. It posts to the selected chat without focusing a window, typing or replacing your clipboard. Reopen the chat if necessary to see new replies.
+- The next send begins three seconds after the reply is confirmed in history. Each request uses quota. With full access, Codex can execute commands and modify files outside the project without confirmation.
+- Background uses only the current profile. A quota limit, login change, conflicting turn or unconfirmed reply stops the loop. Errors never cause a fallback to window automation.
+- For automatic account switching select **Desktop window**. This mode can restart Codex, change focus and use the keyboard and clipboard. Vault remembers the selection.
+- Planner continues to work in the background. Active Autopilot delays scheduled messages, which may be skipped after five minutes.
 
-[Learning preview](docs/learning.png) · [Timer preview](docs/timer.png)
+[Background Autopilot](docs/background.png)
 
-## Installing or upgrading to 2.14.0
+## What’s new in 2.15.0
 
-- Run **Codex-Vault-Setup-2.14.0-win-x64.exe** on the same PC under the same Windows account. Setup adds a Start menu entry and offers a desktop shortcut. The .NET runtime is included.
+Open **Planner** in the sidebar. Existing timers keep their permissions. Use **+ Message** for a single request or **Sequence** for a series of steps in one chat.
+
+1. Choose a chat and a local start time. Add up to 16 steps. Each step supports up to six PNG or JPEG files, with 12 MB of images per sequence.
+2. Drag the dotted handle or use the arrows to reorder steps. Delays of 0 to 1440 minutes start when the previous reply finishes.
+3. Check permissions for the entire sequence. **Full access is on for new tasks.** Codex can run commands, access the network and change or delete files even outside the project without confirmation. Turn it off for read-only analysis.
+4. Confirm and keep Vault running under the same profile. You can minimize it to the tray. Requests use Codex quota.
+
+**Queue.** Up to four chats can run in parallel. Messages in a single chat wait for the previous reply. Completion confirms the reply ended, without evaluating the result. A reported failure halts the sequence unless you explicitly select the option to continue. Unconfirmed requests are never automatically retried. Review the chat and edit the remaining steps to schedule a new start.
+
+**Timeline.** Navigate in six-hour intervals. Drag a marker to change the start or double-click to edit. Blue markers represent the next scheduled step of a sequence. Subsequent steps appear as replies finish. Privacy mode hides chat titles and messages and disables dragging.
+
+**Vault Island.** Hover for the current task or next send. Pause holds new requests while active replies and timer clocks continue. Single messages more than five minutes late are skipped and sequences are held. Waiting for an active turn in the same queue is handled separately. Autopilot can delay scheduled sends.
+
+[Planner](docs/message-queue.png) · [Sequence](docs/scenario.png) · [Vault Island](docs/island-planner.png) · [Learning](docs/learning.png)
+
+## Installing or upgrading to 2.15.1
+
+- Run **Codex-Vault-Setup-2.15.1-win-x64.exe** on the same PC under the same Windows account. Setup adds a Start menu entry and offers a desktop shortcut. The .NET runtime is included.
 - Coming from 2.10.0–2.12.1? Open Settings → About → Check for updates and confirm the update. Vault will launch setup. For manual installation, first exit Vault from the system tray.
 - Profiles, history, settings and sharing data stay in `%LOCALAPPDATA%\CodexAccounts`. Setup copies existing data files to `Backups\BeforeSetup-*` and stops if the backup fails. If startup was enabled, it follows the installed app.
 - Open **Codex Vault** from Start. Check your profiles before removing the old folder. Keep any files used by themes and wallpapers. Uninstalling through Windows Settings leaves local data intact.

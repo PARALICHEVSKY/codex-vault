@@ -39,6 +39,7 @@ public sealed partial class MainWindow
         ["UiLabel34"]="Проверка лимитов через API ChatGPT.",
         ["UiLabel35"]="Поиск по имени или почте",
         ["UiLabel36"]="Все группы",
+        ["UiPlanner"]="Планировщик",
         ["UiLearn"]="Обучение",
         ["UiLabel37"]="Добавить аккаунт",
         ["UiLabel38"]="Добавить по email",

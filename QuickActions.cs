@@ -153,6 +153,7 @@ public sealed partial class MainWindow
         Add("Аккаунты","",()=>SetView(false));
         Add("Поиск профиля","Ctrl+F",()=>FocusSearch(this,new RoutedEventArgs()));
         Add("Активность","Ctrl+A",()=>ActivityClick(this,new RoutedEventArgs()));
+        Add("Планировщик","Сценарии, очередь и сообщения по таймеру",()=>OpenExtra(7));
         Add("Автопилот","Автосмена аккаунтов и «Продолжи»",()=>OpenExtra(5));
         Add("Календарь","Ctrl+Shift+K",()=>OpenExtra(1));
         Add("Диагностика","Ctrl+I",()=>OpenExtra(2));

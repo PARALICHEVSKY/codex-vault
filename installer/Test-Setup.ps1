@@ -20,7 +20,7 @@ function Invoke-VaultTestSetup([string]$Stage,[string]$Path=$installer,[bool]$Ex
     if (($proc.ExitCode -ne 0) -ne $ExpectFailure){throw "$Stage exited with $($proc.ExitCode)"}
     Write-Output "$Stage exit $($proc.ExitCode)"
 }
-$files = 'settings.json','accounts.vault','sharing.bin'
+$files = 'settings.json','accounts.vault','sharing.bin','timed-message.bin','timed-message-a531c6d8942e403090879860adbb01cd.bin','timed-message-752d89077629478c8717ad0362212502.bin'
 New-Item $data -ItemType Directory | Out-Null
 foreach ($name in $files){[IO.File]::WriteAllText("$data\$name","synthetic-$name")}
 New-Item $key | Out-Null

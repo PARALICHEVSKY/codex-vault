@@ -85,6 +85,24 @@ begin
     Result := ForceDirectories(Backup) and CopyFile(Data + Name, Backup + '\' + Name, True);
 end;
 
+function SaveTimers(Data, Backup: String): Boolean;
+var
+  Found: TFindRec;
+begin
+  Result := True;
+  if FindFirst(Data + 'timed-message-*.bin', Found) then
+  try
+    repeat
+      if not SaveExisting(Data, Backup, Found.Name) then begin
+        Result := False;
+        Exit;
+      end;
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Data, Backup: String;
@@ -100,6 +118,7 @@ begin
   if not SaveExisting(Data, Backup, 'settings.json') then Exit;
   if not SaveExisting(Data, Backup, 'sharing.bin') then Exit;
   if not SaveExisting(Data, Backup, 'timed-message.bin') then Exit;
+  if not SaveTimers(Data, Backup) then Exit;
   Result := '';
 end;
 

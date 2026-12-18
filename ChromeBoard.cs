@@ -100,7 +100,7 @@ public sealed partial class MainWindow
         NavWidth.Width=new GridLength(thin?72:width<1110?182:212);
         BrandName.FontSize=BrandSuffix.FontSize=width<1110?18:22;
         BrandPanel.Margin=new Thickness(thin?6:9,0,0,0);
-        StorageFooter.Visibility=EffectiveHeight<735?Visibility.Collapsed:Visibility.Visible;
+        StorageFooter.Visibility=EffectiveHeight<758?Visibility.Collapsed:Visibility.Visible;
         StorageTitle.Text=T(width<1110?"Хранилище":"Локальное хранилище");
         var narrow=width-NavWidth.Width.Value<870;
         var openPair=(StackPanel)OpenAction.Content;
@@ -123,7 +123,12 @@ public sealed partial class MainWindow
         }
         BrandName.Visibility=BrandSuffix.Visibility=StorageTitle.Visibility=thin?Visibility.Collapsed:Visibility.Visible;
         foreach(Button b in NavItems.Children.OfType<Button>().Concat(FooterItems.Children.OfType<Button>()))
+        {
+            b.Height=NavPitch-6;
             ((StackPanel)b.Content).Children[1].Visibility=thin?Visibility.Collapsed:Visibility.Visible;
+        }
+        NavMarker.Margin=new Thickness(1,(NavPitch-19)/2,0,0);
+        MoveMarker();
         ProfileRail.Visibility=profile?Visibility.Visible:Visibility.Collapsed;
         bool wide=width>=1640;
         ListWidth.Width=new GridLength(profile?(width<1200?310:wide?Math.Min(450,Math.Round(width*.21)):340):0);
@@ -144,7 +149,7 @@ public sealed partial class MainWindow
         Board.Margin=new Thickness(width<1100?20:36,0,width<1100?20:36,26);
         Spotlight.Height=EffectiveHeight<750?193:width<1150?211:242;
         FitSuggestion();
-        CurrentPage.Text=T(page switch {1=>"Календарь",2=>"Диагностика",3=>"Активность",4=>"Поделиться",5=>"Автопилот",6=>"Обучение",_=>profile?"Аккаунты":"Обзор"});
+        CurrentPage.Text=T(page switch {1=>"Календарь",2=>"Диагностика",3=>"Активность",4=>"Поделиться",5=>"Автопилот",6=>"Обучение",7=>"Планировщик",_=>profile?"Аккаунты":"Обзор"});
     }
 
     private void RefreshAllClick(object sender,RoutedEventArgs e)=>CheckAllLimits();

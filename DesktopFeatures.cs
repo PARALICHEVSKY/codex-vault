@@ -62,6 +62,7 @@ public sealed partial class MainWindow
     private void Lock()
     {
         if(!options.Hello)return;
+        if(options.BackgroundPilot&&night.Running)StopNight(DateTimeOffset.Now,"Vault заблокирован. Фоновая работа остановлена.",false);
         lockVersion++;locked=true;FitScale();CloseSurface();HideBanner();ClosePopup();EndDrag();SetSpin(false);RefreshSilk();UpdateFrost();operation?.Cancel();previousProfile=null;
         MiniView.Visibility=Backdrop.Visibility=Visibility.Collapsed;
         MiniView.Children.Clear();Opacity=1;

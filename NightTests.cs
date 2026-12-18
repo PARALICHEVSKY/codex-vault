@@ -137,6 +137,9 @@ public sealed partial class MainWindow
         Test(CodexState.Execute(globalDb,"insert into settings values('electron-owner-atoms:test','desktop-last-route-v1',?1)","{\"route\":\"/local/"+g2+"\",\"row\":{}}"),"global state route");
         Test(CodexState.LastActiveThread(stateHome,"acct-1")==g2 && CodexState.LastActiveThread(stateHome,"unknown")==g2,"last active chat route");
 
+        Test(new Options().BackgroundPilot&&System.Text.Json.JsonSerializer.Deserialize<Options>("{}")!.BackgroundPilot,"background default");
+        var wasBackground=options.BackgroundPilot;
+        options.BackgroundPilot=false;
         var previous=options.NightMinutes;
         var savedNotices=options.Notices;
         var savedPrivate=options.Private;
@@ -363,6 +366,44 @@ public sealed partial class MainWindow
         Click("Остановить");
         Test(!night.Running && !night.WaitingReset && night.WaitNote==null && NightTab.ToolTip as string=="Автопилот","manual stop");
         Test(!NightReading(activeProfile.Identity.Id,Snap(0,0)),"no reactions after stop");
+        AtomicFile.Write(store.AuthPath,activeProfile.Auth);
+        SetQuota(activeProfile.Identity.Id,Snap(80,80));Refresh();
+        var originalSelection=night.Selected.ToArray();
+        options.NightChatId=g2;options.NightChatTitle=chatList[0].Title;
+        Click("В фоне");
+        Test(options.BackgroundPilot,"background mode selected");
+        var testPath=Path.Combine(output,"pilot-history.jsonl");
+        void WriteEvent(string kind,string turn){
+            File.AppendAllText(testPath,System.Text.Json.JsonSerializer.Serialize(new{type="event_msg",payload=new{type=kind,turn_id=turn}})+"\n");
+        }
+        WriteEvent("task_started","initial");
+        Test(PilotHistory.LastCompleted(testPath)==null,"busy desktop blocked");
+        WriteEvent("task_complete","initial");
+        var destination=chatList[0] with {RolloutPath=testPath};
+        pilotThreadsHook=()=>[destination];
+        var sent=0;
+        backgroundTestSend=(job,valid,ok,token)=>{
+            Test(valid()&&job.ThreadId==g2&&job.Account==activeProfile.Identity.Id&&job.FullAccess&&job.Text=="Продолжи","background target and rights");
+            ok();sent++;WriteEvent("task_complete","turn"+sent);return Task.FromResult("turn"+sent);
+        };
+        Shot("background");
+        int windowCalls=calls.Count;
+        Click("Начать  ↗");
+        Test(night.Running&&sent==1&&backgroundCompleted==1&&night.Selected.SetEquals([activeProfile.Identity.Id]),"background start");
+        Shot("background-active");
+        BackgroundTick(DateTimeOffset.Now);
+        Test(sent==1,"no duplicate");
+        BackgroundTick(DateTimeOffset.Now.AddSeconds(5));
+        Test(sent==2&&backgroundCompleted==2&&calls.Count==windowCalls&&opened==1,"repeated without bringing desktop to front");
+        WriteEvent("task_complete","outside");
+        BackgroundTick(DateTimeOffset.Now.AddSeconds(6));
+        Test(!night.Running&&sent==2&&night.Selected.SetEquals(originalSelection),"external message stops loop");
+        backgroundTestSend=(job,valid,ok,token)=>throw new IOException();
+        StartNight();
+        Test(!night.Running&&opened==1&&calls.Count==windowCalls,"no foreground fallback");
+        backgroundTestSend=null;
+        options.BackgroundPilot=wasBackground;
+        File.WriteAllText(Path.Combine(output,"background.txt"),"PASS: default, selection, pinned thread, exact completion, repeat, no duplicate, desktop activity, failure without fallback");
         night.Selected.Clear();night.Events.Clear();nightVisited=false;
         nightPreviewOpen=null;nightDraft="";
         pilotRefreshHook=null;pilotSwitchHook=null;pilotChatHook=null;pilotAutoThreadHook=null;pilotThreadsHook=null;

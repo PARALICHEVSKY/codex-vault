@@ -7,6 +7,8 @@ namespace CodexAccounts;
 internal enum SortMode { Active, Short, Week, Plan, Reset, Name, Manual, Smart }
 internal sealed class Options
 {
+    public bool BackgroundPilot {get;set;}=true;
+    public bool BackgroundFullAccess {get;set;}=true;
     public int NightMinutes {get;set;} = 480;
     public string NightChatId {get;set;} = "";
     public string NightChatTitle {get;set;} = "";
@@ -27,6 +29,7 @@ internal sealed class Options
     public int Saturation {get;set;}=100;
     public int FlowSpeed {get;set;}=100;
     public string? MotionFile {get;set;}
+    public bool PlannerPaused {get;set;}
     public bool Island {get;set;}=true;
     public string? IslandMonitor {get;set;}
     public double IslandX {get;set;}=.5;

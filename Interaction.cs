@@ -106,11 +106,12 @@ public sealed partial class MainWindow
         s.BeginAnimation(ScaleTransform.ScaleXProperty,a);s.BeginAnimation(ScaleTransform.ScaleYProperty,Glide(1-.055*Strength,1,200));
         Fade(element);
     }
+    private double NavPitch=>Math.Clamp(Math.Floor((EffectiveHeight-100)/11),39,52);
     private void MoveMarker()
     {
-        int i=page switch{1=>3,2=>4,3=>2,4=>5,5=>6,_=>options.Overview?0:1};
+        int i=page switch{1=>3,2=>4,3=>2,4=>5,5=>6,7=>7,_=>options.Overview?0:1};
         var shift=(TranslateTransform)NavMarker.RenderTransform;
-        double to=i*52,from=shift.Y;
+        double to=i*NavPitch,from=shift.Y;
         if((double)shift.GetAnimationBaseValue(TranslateTransform.YProperty)==to)return;
         shift.Y=to;
         if(Motion && IsLoaded)shift.BeginAnimation(TranslateTransform.YProperty,Glide(from,to,220));

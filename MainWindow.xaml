@@ -375,6 +375,9 @@
                 <Button Style="{StaticResource Nav}" x:Name="NightTab" Click="NightClick" ToolTip="{DynamicResource UiLabel7}" AutomationProperties.Name="{DynamicResource UiLabel7}">
                   <StackPanel Orientation="Horizontal"><TextBlock x:Name="NightIcon" Style="{StaticResource Icon}" Text="&#xE708;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiLabel7}"/></StackPanel>
                 </Button>
+                <Button Style="{StaticResource Nav}" x:Name="PlannerTab" Click="PlannerClick" ToolTip="{DynamicResource UiPlanner}" AutomationProperties.Name="{DynamicResource UiPlanner}">
+                  <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE916;" FontSize="17"/><TextBlock VerticalAlignment="Center" Text="{DynamicResource UiPlanner}"/></StackPanel>
+                </Button>
               </StackPanel>
               <Border x:Name="NavMarker" Width="3" Height="19" Margin="1,16,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Background="{DynamicResource Mint}" CornerRadius="2" IsHitTestVisible="False">
                 <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>

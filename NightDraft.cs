@@ -21,7 +21,7 @@ public sealed partial class MainWindow
         if(!hidden)
         {
             var edit=PageAction(filled?"Изменить":"Задать текст",EditNightDraft,false,true);
-            edit.ToolTip="Текст, который Vault отправит в чат Codex после смены аккаунта";
+            edit.ToolTip="Текст продолжения для выбранного чата";
             DockPanel.SetDock(edit,Dock.Right);bar.Children.Add(edit);
         }
         var body=new StackPanel{Margin=new Thickness(0,0,14,0)};
@@ -30,7 +30,7 @@ public sealed partial class MainWindow
             title.Inlines.Add(new System.Windows.Documents.Run("  по умолчанию: «Продолжи»"){FontSize=13,FontWeight=FontWeights.Normal,Foreground=Subtle});
         body.Children.Add(title);
         var previewText=hidden?"Текст скрыт в режиме приватности":filled?
-            nightDraft.ReplaceLineEndings("  ").Trim():"Это сообщение Vault отправит в тот же чат Codex после каждого переключения аккаунта.";
+            nightDraft.ReplaceLineEndings("  ").Trim():options.BackgroundPilot?"Vault повторяет этот текст после завершения каждого ответа.":"Это сообщение Vault отправит в тот же чат Codex после каждого переключения аккаунта.";
         var summary=Caption(previewText,13,Subtle);
         summary.Margin=new Thickness(0,3,0,0);body.Children.Add(summary);
         bar.Children.Add(body);
@@ -54,7 +54,7 @@ public sealed partial class MainWindow
         var dock=new DockPanel{Margin=new Thickness(22)};
         var head=new StackPanel{Margin=new Thickness(0,0,0,14)};
         head.Children.Add(Caption("Текст продолжения",22,null,true));
-        var hint=Caption("Это сообщение Vault отправит в тот же чат Codex после смены аккаунта. Оставьте поле пустым, чтобы использовать «Продолжи».",13,Subtle);
+        var hint=Caption("Vault будет повторять это сообщение в выбранном чате после ответа Codex. Оставьте поле пустым, чтобы использовать «Продолжи».",13,Subtle);
         hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new Thickness(0,6,0,0);head.Children.Add(hint);
         DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
         var input=field=new TextBox{Text=nightDraft,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,
