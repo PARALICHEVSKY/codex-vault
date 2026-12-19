@@ -139,7 +139,9 @@ public sealed partial class MainWindow
         if (preview || locked || operation != null || pendingCheck != null || exitAfterCheck || pilotSwitching) return;
         if(options.LocalUsage && DateTimeOffset.UtcNow>=nextLocal && store.Data.Profiles.Count!=0)
         {
-            nextLocal=DateTimeOffset.UtcNow.AddSeconds(12);
+            // Local rollout readings are cheap: only files whose size changed are re-read.
+            // Poll every two seconds so Vault follows Codex almost live.
+            nextLocal=DateTimeOffset.UtcNow.AddSeconds(2);
             pendingCheck=BackgroundCheck(null,true);
             return;
         }

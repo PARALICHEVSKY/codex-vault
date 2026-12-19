@@ -1,3 +1,19 @@
+# Codex Vault 2.15.2 · Windows x64
+
+## Что нового в 2.15.2
+
+**Лимиты активного профиля синхронизируются с Codex почти сразу, без кнопки «Обновить».**
+
+- **Учитываются журналы старых и возобновлённых чатов.** Журналы Codex без флага `account_scoped` (старые версии) и журналы чатов, созданных удалёнными из Vault профилями, больше не пропускаются. Их показания применяются только после подтверждения: оба окна сброса должны совпадать с недавним свежим замером активного профиля (допуск 2 секунды), а остаток не должен расти. Явно немаркированные (`account_scoped: false`) и повреждённые файлы по-прежнему отклоняются.
+- **Локальные журналы проверяются каждые 2 секунды вместо 12.** Перечитываются только изменившиеся файлы, поэтому Vault и Vault Island обновляются почти вслед за Codex.
+
+## What’s new in 2.15.2
+
+**The active profile's quotas now follow Codex almost immediately, without pressing Refresh.**
+
+- **Legacy and resumed chat logs are included.** Chat logs without the `account_scoped` flag (older Codex versions) and logs created by profiles removed from Vault are no longer skipped. Their readings are applied only after confirmation: both reset windows must match a recent fresh reading of the active profile (2 second tolerance) and the remaining quota must not increase. Explicitly unscoped (`account_scoped: false`) and malformed files are still rejected.
+- **Local logs are checked every 2 seconds instead of 12.** Only changed files are re-read, so Vault and Vault Island update almost in step with Codex.
+
 # Codex Vault 2.15.1 · Windows x64
 
 ## Что нового в 2.15.1

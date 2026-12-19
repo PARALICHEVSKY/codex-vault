@@ -5,7 +5,15 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.15.1** · Windows x64 · C# / WPF · .NET 10 · Russian · English (beta)
+**2.15.2** · Windows x64 · C# / WPF · .NET 10 · Russian · English (beta)
+
+## What’s new in 2.15.2
+
+**The active profile's quotas now follow Codex almost immediately.** Vault reads `token_count` events from local Codex chat logs and updates the remaining quota without pressing Refresh.
+
+- **Logs of legacy and resumed chats are now included.** Codex versions before the `account_scoped` flag did not bind chat logs to an account, and a resumed chat may belong to a profile that no longer exists in Vault. Such files used to be skipped completely, so Vault showed stale percentages until Refresh was pressed. Readings from them are now applied only when both reset windows match a recent fresh reading of the active profile (2 second tolerance) and the remaining quota did not increase. This confirms the chat is being written by the current login and never attributes another account's usage to a profile.
+- **Local log checks run every 2 seconds instead of 12.** Only changed files are read, so the load stays low while Vault and Vault Island follow Codex with almost no delay.
+- **Precision and safety preserved.** Explicitly unscoped (`account_scoped: false`) and malformed logs are still rejected; legacy logs always require reset-window confirmation, even when their creator matches the active account.
 
 ## What’s new in 2.15.1
 
@@ -36,9 +44,9 @@ Open **Planner** in the sidebar. Existing timers keep their permissions. Use **+
 
 [Planner](docs/message-queue.png) · [Sequence](docs/scenario.png) · [Vault Island](docs/island-planner.png) · [Learning](docs/learning.png)
 
-## Installing or upgrading to 2.15.1
+## Installing or upgrading to 2.15.2
 
-- Run **Codex-Vault-Setup-2.15.1-win-x64.exe** on the same PC under the same Windows account. Setup adds a Start menu entry and offers a desktop shortcut. The .NET runtime is included.
+- Run **Codex-Vault-Setup-2.15.2-win-x64.exe** on the same PC under the same Windows account. Setup adds a Start menu entry and offers a desktop shortcut. The .NET runtime is included.
 - Coming from 2.10.0–2.12.1? Open Settings → About → Check for updates and confirm the update. Vault will launch setup. For manual installation, first exit Vault from the system tray.
 - Profiles, history, settings and sharing data stay in `%LOCALAPPDATA%\CodexAccounts`. Setup copies existing data files to `Backups\BeforeSetup-*` and stops if the backup fails. If startup was enabled, it follows the installed app.
 - Open **Codex Vault** from Start. Check your profiles before removing the old folder. Keep any files used by themes and wallpapers. Uninstalling through Windows Settings leaves local data intact.

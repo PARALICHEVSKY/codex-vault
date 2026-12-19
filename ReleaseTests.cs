@@ -25,7 +25,7 @@ public sealed partial class App
         File.WriteAllText(path,Header(account)+new string('x',800000)+"\n"+Sample()+"{");
         File.SetLastWriteTimeUtc(path,now.UtcDateTime.AddDays(-3));
         var live=feed.Scan(dir,[account],now).Single();
-        Need(live.Key==account && live.Value.First?.Remaining==78 && live.Value.Second?.Remaining==55 &&
+        Need(live.Owner==account && live.Scoped && live.Value.First?.Remaining==78 && live.Value.Second?.Remaining==55 &&
             live.Value.Source==LocalQuota.Source,"local windows, large file and partial tail");
         Need(feed.Scan(dir,[other],now).Count==0 && feed.Scan(dir,[account,account],now).Count==0,"foreign and ambiguous profiles");
         Need(feed.Scan(dir,[account],now.AddMinutes(6)).Count==0,"cached age");
@@ -45,7 +45,7 @@ public sealed partial class App
         var second=demo with {Identity=demo.Identity with{Id="b",AccountId=other},Quotas=null};
         var sample=live.Value;
         var login=now.AddMinutes(-1);
-        var events=new Dictionary<string,QuotaSnapshot>{{account,sample}};
+        var events=new List<LocalQuota.Reading>{new(account,true,sample)};
         var first=demo with {Quotas=null};
         Need(LocalQuota.ForActive([first,second],first.Identity,login,events,now)==sample,"active scoped creator");
         Need(LocalQuota.ForActive([first,second],second.Identity,login,events,now)==null,"resumed thread cannot write to old or unverified account");
@@ -57,6 +57,34 @@ public sealed partial class App
         Need(LocalQuota.ForActive([first,diff],second.Identity,login,events,now)==null,"different weekly reset");
         var dup=second with{Identity=second.Identity with{AccountId=account}};
         Need(LocalQuota.ForActive([first,dup],first.Identity,login,events,now)==null,"two local identities on the same account");
+
+        // Legacy rollouts written before Codex added account_scoped (including long-lived
+        // threads resumed under another login and threads of removed profiles) are not
+        // trusted by their header creator. They are applied only after the reset windows
+        // are confirmed by the active profile's fresh quota.
+        var legacyDir=Path.Combine(output,"legacy-sessions");Directory.CreateDirectory(legacyDir);
+        string LegacyHeader(string accountId)=>JsonSerializer.Serialize(new{type="session_meta",payload=new{
+            creator_account_id=accountId,creator_user_id="demo"}})+"\n";
+        var unknown=Guid.NewGuid().ToString("D");
+        var legacyPath=Path.Combine(legacyDir,"rollout-legacy.jsonl");
+        File.WriteAllText(legacyPath,LegacyHeader(unknown)+Sample(1,35));
+        var legacy=feed.Scan(legacyDir,[other],now).Single();
+        Need(!legacy.Scoped && legacy.Owner==unknown && legacy.Value.First?.Remaining==65,"legacy rollout reading for unknown creator");
+        var legacyEvents=new List<LocalQuota.Reading>{legacy};
+        Need(LocalQuota.ForActive([first,anchored],second.Identity,login,legacyEvents,now)==legacy.Value,"legacy rollout confirmed by matching windows");
+        Need(LocalQuota.ForActive([first,second],second.Identity,login,legacyEvents,now)==null,"legacy rollout rejected without fresh prior");
+        var stalePrior=second with{Quotas=anchored.Quotas! with{Checked=login.AddSeconds(-1)}};
+        Need(LocalQuota.ForActive([first,stalePrior],second.Identity,login,legacyEvents,now)==null,"legacy rollout rejected with pre-login prior");
+        var shifted=anchored with{Quotas=anchored.Quotas! with{First=sample.First! with{Reset=now.AddHours(6)}}};
+        Need(LocalQuota.ForActive([first,shifted],second.Identity,login,legacyEvents,now)==null,"legacy rollout rejected when windows differ");
+        File.Delete(legacyPath);
+        File.WriteAllText(Path.Combine(legacyDir,"rollout-legacy-own.jsonl"),LegacyHeader(account)+Sample(1,35));
+        var ownLegacy=feed.Scan(legacyDir,[account],now).Single();
+        Need(!ownLegacy.Scoped && ownLegacy.Owner==account,"legacy header keeps creator for reference");
+        var ownLegacyEvents=new List<LocalQuota.Reading>{ownLegacy};
+        Need(LocalQuota.ForActive([first,second],first.Identity,login,ownLegacyEvents,now)==null,"legacy own creator still needs confirmation");
+        var ownPrior=first with{Quotas=sample with{Source=LocalQuota.Source,Checked=login.AddSeconds(1)}};
+        Need(LocalQuota.ForActive([ownPrior,second],first.Identity,login,ownLegacyEvents,now)==ownLegacy.Value,"legacy own creator confirmed by fresh prior");
         var cycle=new QuotaSchedule();
         Need(cycle.Next([demo,second],"a",now,LocalQuota.Fresh)=="b" && cycle.Next([demo],"a",now,LocalQuota.Fresh)==null,"skip redundant CLI request");
     }
