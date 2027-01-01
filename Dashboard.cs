@@ -74,7 +74,11 @@ internal sealed class Options
     public bool TimedPingEnabled { get; set; }
     public string PingTimes { get; set; } = "";
     public Dictionary<string, string> PingLedger { get; set; } = new();
-    public string SharingServer { get; set; } = SharingClient.DefaultServer;
+    public string SharingServer
+    {
+        get;
+        set => field = SharingClient.IsLegacyDefault(value) ? SharingClient.DefaultServer : value;
+    } = SharingClient.DefaultServer;
     public string SharingDeviceName { get; set; } = "";
     public string OpenAiProxy { get; set; } = "";
     public string SkipUpdateVersion { get; set; } = "";

@@ -40,9 +40,9 @@ def main() -> int:
     parser.add_argument("--version", required=True)
     parser.add_argument("--notes", default="")
     parser.add_argument("--notes-file", default="")
-    parser.add_argument("--host", default="48.102.142.158")
+    parser.add_argument("--host", default="vault.oreoai.online")
     parser.add_argument("--user", default="root")
-    parser.add_argument("--base-url", default="https://48-102-142-158.sslip.io")
+    parser.add_argument("--base-url", default="https://vault.oreoai.online")
     parser.add_argument("--remote-dir", default="/var/www/vault-updates")
     parser.add_argument("--password-env", default="SRV_PASS")
     args = parser.parse_args()
@@ -101,7 +101,7 @@ def main() -> int:
             f"chown root:www-data {args.remote_dir}",
             f"chmod 755 {args.remote_dir}",
         ):
-            stdin, stdout, stderr = client.exec_command(command)
+            _stdin, stdout, stderr = client.exec_command(command)
             if stdout.channel.recv_exit_status() != 0:
                 raise RuntimeError(stderr.read().decode("utf-8", "replace"))
         remote_gz = f"{args.remote_dir}/.{filename}.gz.tmp"
@@ -122,7 +122,7 @@ def main() -> int:
             f"mv -f {remote_manifest_tmp} {remote_manifest}; "
             f"ls -lh {remote_exe} {remote_manifest}"
         )
-        stdin, stdout, stderr = client.exec_command(remote_script, timeout=180)
+        _stdin, stdout, stderr = client.exec_command(remote_script, timeout=180)
         out = stdout.read().decode("utf-8", "replace")
         err = stderr.read().decode("utf-8", "replace")
         code = stdout.channel.recv_exit_status()

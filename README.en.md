@@ -5,7 +5,11 @@
 
 ![Codex Vault overview with example profiles and five-hour and weekly quotas](docs/overview.png)
 
-**2.15.2** · Windows x64 · C# / WPF · .NET 10 · Russian · English (beta)
+**2.15.3** · Windows x64 · C# / WPF · .NET 10 · Russian · English (beta)
+
+## What’s new in 2.15.3
+
+Sharing and update checks now use `https://vault.oreoai.online`. Vault migrates the previous default address and keeps the existing device credentials without registering again. Custom servers, profiles and history are unchanged.
 
 ## What’s new in 2.15.2
 
@@ -44,9 +48,9 @@ Open **Planner** in the sidebar. Existing timers keep their permissions. Use **+
 
 [Planner](docs/message-queue.png) · [Sequence](docs/scenario.png) · [Vault Island](docs/island-planner.png) · [Learning](docs/learning.png)
 
-## Installing or upgrading to 2.15.2
+## Installing or upgrading to 2.15.3
 
-- Run **Codex-Vault-Setup-2.15.2-win-x64.exe** on the same PC under the same Windows account. Setup adds a Start menu entry and offers a desktop shortcut. The .NET runtime is included.
+- Run **Codex-Vault-Setup-2.15.3-win-x64.exe** on the same PC under the same Windows account. Setup adds a Start menu entry and offers a desktop shortcut. The .NET runtime is included.
 - Coming from 2.10.0–2.12.1? Open Settings → About → Check for updates and confirm the update. Vault will launch setup. For manual installation, first exit Vault from the system tray.
 - Profiles, history, settings and sharing data stay in `%LOCALAPPDATA%\CodexAccounts`. Setup copies existing data files to `Backups\BeforeSetup-*` and stops if the backup fails. If startup was enabled, it follows the installed app.
 - Open **Codex Vault** from Start. Check your profiles before removing the old folder. Keep any files used by themes and wallpapers. Uninstalling through Windows Settings leaves local data intact.

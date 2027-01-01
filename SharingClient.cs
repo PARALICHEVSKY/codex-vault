@@ -160,9 +160,10 @@ internal sealed class ServerErrorDto
     public long? ExpiresAt { get; set; }
 }
 
-internal sealed class SharingClient
+internal sealed class SharingClient(HttpClient? transport = null, string? identityFile = null)
 {
-    internal const string DefaultServer = "https://48-102-142-158.sslip.io";
+    internal const string DefaultServer = "https://vault.oreoai.online";
+    private const string LegacyDefault = "https://48-102-142-158.sslip.io";
     private static readonly byte[] Purpose = Encoding.UTF8.GetBytes("CodexAccounts/share/v1");
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
@@ -172,8 +173,8 @@ internal sealed class SharingClient
 
     internal SharingIdentity? Identity => identity;
 
-    private static string IdentityFile =>
-        Environment.GetEnvironmentVariable("CODEX_VAULT_SHARE_IDENTITY") is { Length: > 0 } custom
+    private string IdentityFile =>
+        (identityFile ?? Environment.GetEnvironmentVariable("CODEX_VAULT_SHARE_IDENTITY")) is { Length: > 0 } custom
             ? Path.GetFullPath(custom)
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CodexAccounts", "sharing.bin");
 
@@ -184,14 +185,22 @@ internal sealed class SharingClient
         identity = null;
         try
         {
-            if (!File.Exists(IdentityFile)) return;
             var raw = ProtectedData.Unprotect(File.ReadAllBytes(IdentityFile), Purpose, DataProtectionScope.CurrentUser);
-            try { identity = JsonSerializer.Deserialize<SharingIdentity>(raw, Json); }
+            try
+            {
+                var saved = JsonSerializer.Deserialize<SharingIdentity>(raw, Json);
+                if (saved == null || string.IsNullOrWhiteSpace(saved.Server) ||
+                    string.IsNullOrWhiteSpace(saved.DeviceId) || string.IsNullOrWhiteSpace(saved.DeviceToken))
+                    throw new JsonException();
+                identity = saved;
+            }
             finally { CryptographicOperations.ZeroMemory(raw); }
         }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
         {
-            identity = null;
+            // An unreadable binding is not a new device. Never overwrite it via registration.
+            throw new SharingException(0, "identity_read", "Не удалось прочитать привязку устройства. Проверь доступ к sharing.bin и учётную запись Windows.");
         }
     }
 
@@ -205,10 +214,17 @@ internal sealed class SharingClient
         identity = next;
     }
 
+    internal static bool IsLegacyDefault(string? value)
+    {
+        var url = value?.Trim().TrimEnd('/');
+        return string.Equals(url, LegacyDefault, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(url, LegacyDefault + ":443", StringComparison.OrdinalIgnoreCase);
+    }
+
     internal static string NormalizeServer(string? value)
     {
         var url = (value ?? "").Trim().TrimEnd('/');
-        if (url.Length == 0) url = DefaultServer;
+        if (url.Length == 0 || IsLegacyDefault(url)) return DefaultServer;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             throw new InvalidOperationException("Адрес сервера должен начинаться с https://");
         return url;
@@ -223,11 +239,27 @@ internal sealed class SharingClient
         try
         {
             LoadIdentity();
-            if (identity != null && string.Equals(identity.Server, server, StringComparison.OrdinalIgnoreCase) &&
-                identity.DeviceToken.Length > 0 && identity.DeviceId.Length > 0)
-                return identity;
+            if (identity != null)
+            {
+                if (string.Equals(identity.Server, server, StringComparison.OrdinalIgnoreCase)) return identity;
+                if (string.Equals(server, DefaultServer, StringComparison.OrdinalIgnoreCase) && IsLegacyDefault(identity.Server))
+                {
+                    // Keep the cached binding unchanged until the atomic DPAPI write succeeds.
+                    var migrated = new SharingIdentity
+                    {
+                        Server = DefaultServer, DeviceId = identity.DeviceId,
+                        DeviceToken = identity.DeviceToken, DeviceName = identity.DeviceName
+                    };
+                    try { SaveIdentity(migrated); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+                    {
+                        throw new SharingException(0, "identity_write", "Не удалось сохранить привязку устройства. Проверь доступ к sharing.bin.");
+                    }
+                    return migrated;
+                }
+            }
             var result = await SendAsync<SharingIdentity>(HttpMethod.Post, server + "/v1/register", null, new { name = deviceName }, token);
-            if (result == null || result.DeviceId.Length == 0 || result.DeviceToken.Length == 0)
+            if (result == null || string.IsNullOrWhiteSpace(result.DeviceId) || string.IsNullOrWhiteSpace(result.DeviceToken))
                 throw new SharingException(0, "bad_server", "Сервер не выдал ключ устройства.");
             result.Server = server;
             result.DeviceName = deviceName;
@@ -237,13 +269,13 @@ internal sealed class SharingClient
         finally { Gate.Release(); }
     }
 
-    private static async Task<T?> SendAsync<T>(HttpMethod method, string url, SharingIdentity? auth, object? body, CancellationToken token)
+    private async Task<T?> SendAsync<T>(HttpMethod method, string url, SharingIdentity? auth, object? body, CancellationToken token)
     {
         using var request = new HttpRequestMessage(method, url);
         if (auth != null) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + auth.DeviceToken);
         if (body != null) request.Content = new StringContent(JsonSerializer.Serialize(body, Json), Encoding.UTF8, "application/json");
         HttpResponseMessage response;
-        try { response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token); }
+        try { response = await (transport ?? Http).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token); }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         { throw new SharingException(0, "network", "Сервер общих доступов не ответил вовремя."); }
         catch (HttpRequestException)

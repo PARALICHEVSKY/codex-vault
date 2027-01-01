@@ -1,4 +1,12 @@
-# Codex Vault 2.15.2 · Windows x64
+# Codex Vault 2.15.3 · Windows x64
+
+## Что нового в 2.15.3
+
+Общие доступы и обновления теперь используют `https://vault.oreoai.online`. Vault автоматически заменяет прежний стандартный адрес и сохраняет действующую привязку устройства без повторной регистрации. Свой сервер, профили и история остаются без изменений.
+
+## What’s new in 2.15.3
+
+Sharing and update checks now use `https://vault.oreoai.online`. Vault migrates the previous default address and keeps the existing device credentials without registering again. Custom servers, profiles and history are unchanged.
 
 ## Что нового в 2.15.2
 

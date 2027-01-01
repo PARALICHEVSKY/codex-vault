@@ -111,7 +111,7 @@ public sealed partial class MainWindow
         sharingError="Сервер общих доступов не ответил вовремя.";
         RenderExtra();UpdateLayout();capture((FrameworkElement)Content,Path.Combine(output,"sharing-error.png"));
         sharingError="";sharesSnapshot=null;lastInviteCodes.Clear();
-        var updateManifest=new UpdateManifest{Version="2.11.1",ParsedVersion=new Version(2,11,1),Url="https://48-102-142-158.sslip.io/updates/CodexAccounts-2.11.1.exe",Sha256=new string('a',64),Size=199000000,
+        var updateManifest=new UpdateManifest{Version="2.11.1",ParsedVersion=new Version(2,11,1),Url=SharingClient.DefaultServer+"/updates/CodexAccounts-2.11.1.exe",Sha256=new string('a',64),Size=199000000,
             Notes="• Серверная проверка обновлений при запуске и по кнопке в настройках.\n• Галочка «Больше не предлагать это обновление».\n• Загрузка с проверкой SHA-256, резервная копия профилей и запуск новой версии."};
         var updatePrompt=BuildUpdatePrompt(this,updateManifest,out var skipUpdateToggle);
         updatePrompt.ShowInTaskbar=false;updatePrompt.WindowStartupLocation=WindowStartupLocation.Manual;updatePrompt.Left=-16000;updatePrompt.Top=-16000;
